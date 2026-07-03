@@ -3,10 +3,10 @@ import { subscribeToOrders } from '../firebase/db';
 import { useAuthContext } from '../context/AuthContext';
 import type { Order } from '../types';
 import { requestNotificationPermission, showLocalNotification, playNotification } from '../utils/notifications';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
-export function useOrders(restaurantId: string | null, selectedDateStr?: string) {
+export function useOrders(restaurantId: string | null, startDateStr?: string, endDateStr?: string) {
   const { restaurant } = useAuthContext();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,89 +30,111 @@ export function useOrders(restaurantId: string | null, selectedDateStr?: string)
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
     const todayStr = istTime.toISOString().split('T')[0];
-    const targetDateStr = selectedDateStr || todayStr;
+    const startDate = startDateStr || todayStr;
+    const endDate = endDateStr || todayStr;
 
-    if (targetDateStr !== todayStr) {
-      setLoading(true);
-      let activeUnsub: (() => void) | null = null;
-      const snapRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', targetDateStr);
+    // IF both start and end date are today, subscribe live
+    if (startDate === todayStr && endDate === todayStr) {
+      const unsub = subscribeToOrders(restaurantId, incoming => {
+        if (!isFirstLoad.current) {
+          let shouldPlaySound = false;
+
+          // 1. Check for new pending orders
+          const newOrders = incoming.filter(
+            o => !prevOrdersRef.current.has(o.id) && o.status === 'pending'
+          );
+          if (newOrders.length > 0) {
+            shouldPlaySound = true;
+            newOrders.forEach(order => {
+              const currency = restaurantRef.current?.currency ?? '₹';
+              showLocalNotification(
+                `New Order (Table ${order.tableNumber || 'Takeaway'}) 🛎️`,
+                `${order.customerName || 'Customer'} ordered ${order.items.length} item(s) for ${currency}${order.totalAmount}`
+              );
+            });
+          }
+
+          // 2. Check for new payment verification requests (paymentStatus changes to 'verifying')
+          const newPaymentRequests = incoming.filter(o => {
+            const prev = prevOrdersRef.current.get(o.id);
+            return o.paymentStatus === 'verifying' && (!prev || prev.paymentStatus !== 'verifying');
+          });
+          if (newPaymentRequests.length > 0) {
+            shouldPlaySound = true;
+            newPaymentRequests.forEach(order => {
+              const currency = restaurantRef.current?.currency ?? '₹';
+              showLocalNotification(
+                `Confirm Payment (Table ${order.tableNumber || 'Takeaway'}) 💳`,
+                `${order.customerName || 'Customer'} submitted payment of ${currency}${order.totalAmount} for verification.`
+              );
+            });
+          }
+
+          if (shouldPlaySound) {
+            playNotification(restaurantRef.current?.notificationSoundUrl);
+          }
+        }
+
+        // Update our map of previous orders
+        const newMap = new Map<string, Order>();
+        incoming.forEach(o => newMap.set(o.id, o));
+        prevOrdersRef.current = newMap;
+        isFirstLoad.current = false;
+        
+        setOrders(incoming.filter(o => o.orderDate === todayStr));
+        setLoading(false);
+      });
+      return unsub;
+    }
+
+    // Otherwise it's a past date or range
+    setLoading(true);
+
+    if (startDate === endDate) {
+      // Single past date snapshot checking
+      const snapRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', startDate);
       getDoc(snapRef).then((snapDoc) => {
         if (snapDoc.exists()) {
           const snapData = snapDoc.data();
           setOrders(snapData.orders || []);
           setLoading(false);
         } else {
-          activeUnsub = fallbackFilterLiveOrders(targetDateStr);
+          fallbackFetchOrdersRange(startDate, endDate);
         }
       }).catch(err => {
         console.error("Failed to load snapshot orders:", err);
-        activeUnsub = fallbackFilterLiveOrders(targetDateStr);
+        fallbackFetchOrdersRange(startDate, endDate);
       });
-      return () => {
-        if (activeUnsub) activeUnsub();
-      };
+    } else {
+      // Range query
+      fallbackFetchOrdersRange(startDate, endDate);
     }
+    return;
 
-    const unsub = subscribeToOrders(restaurantId, incoming => {
-      if (!isFirstLoad.current) {
-        let shouldPlaySound = false;
-
-        // 1. Check for new pending orders
-        const newOrders = incoming.filter(
-          o => !prevOrdersRef.current.has(o.id) && o.status === 'pending'
+    async function fallbackFetchOrdersRange(start: string, end: string) {
+      try {
+        const ordersRef = collection(db, 'restaurants', restaurantId!, 'orders');
+        const q = query(
+          ordersRef,
+          where('orderDate', '>=', start),
+          where('orderDate', '<=', end)
         );
-        if (newOrders.length > 0) {
-          shouldPlaySound = true;
-          newOrders.forEach(order => {
-            const currency = restaurantRef.current?.currency ?? '₹';
-            showLocalNotification(
-              `New Order (Table ${order.tableNumber || 'Takeaway'}) 🛎️`,
-              `${order.customerName || 'Customer'} ordered ${order.items.length} item(s) for ${currency}${order.totalAmount}`
-            );
-          });
-        }
-
-        // 2. Check for new payment verification requests (paymentStatus changes to 'verifying')
-        const newPaymentRequests = incoming.filter(o => {
-          const prev = prevOrdersRef.current.get(o.id);
-          // Trigger notification if it's currently verifying, and either we haven't seen it, or its previous status was not verifying
-          return o.paymentStatus === 'verifying' && (!prev || prev.paymentStatus !== 'verifying');
+        const snap = await getDocs(q);
+        const fetchedOrders = snap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+        fetchedOrders.sort((a, b) => {
+          const timeA = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : Date.now();
+          const timeB = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : Date.now();
+          return timeB - timeA;
         });
-        if (newPaymentRequests.length > 0) {
-          shouldPlaySound = true;
-          newPaymentRequests.forEach(order => {
-            const currency = restaurantRef.current?.currency ?? '₹';
-            showLocalNotification(
-              `Confirm Payment (Table ${order.tableNumber || 'Takeaway'}) 💳`,
-              `${order.customerName || 'Customer'} submitted payment of ${currency}${order.totalAmount} for verification.`
-            );
-          });
-        }
-
-        if (shouldPlaySound) {
-          playNotification(restaurantRef.current?.notificationSoundUrl);
-        }
-      }
-
-      // Update our map of previous orders
-      const newMap = new Map<string, Order>();
-      incoming.forEach(o => newMap.set(o.id, o));
-      prevOrdersRef.current = newMap;
-      isFirstLoad.current = false;
-      
-      setOrders(incoming.filter(o => o.orderDate === todayStr));
-      setLoading(false);
-    });
-    return unsub;
-
-    function fallbackFilterLiveOrders(dateStr: string) {
-      return subscribeToOrders(restaurantId!, incoming => {
-        const filtered = incoming.filter(o => o.orderDate === dateStr);
-        setOrders(filtered);
+        setOrders(fetchedOrders);
         setLoading(false);
-      });
+      } catch (err) {
+        console.error("Failed to fetch range orders:", err);
+        setOrders([]);
+        setLoading(false);
+      }
     }
-  }, [restaurantId, selectedDateStr]);
+  }, [restaurantId, startDateStr, endDateStr]);
 
   return { orders, loading };
 }

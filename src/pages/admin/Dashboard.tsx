@@ -26,17 +26,21 @@ const mockSparklines = {
   revenue: [{ v: 40 }, { v: 45 }, { v: 42 }, { v: 50 }, { v: 48 }, { v: 55 }, { v: 52 }, { v: 60 }, { v: 58 }, { v: 65 }],
   aov: [{ v: 210 }, { v: 220 }, { v: 215 }, { v: 230 }, { v: 225 }, { v: 240 }, { v: 235 }, { v: 250 }, { v: 242 }, { v: 255 }],
   tables: [{ v: 4 }, { v: 6 }, { v: 5 }, { v: 8 }, { v: 7 }, { v: 9 }, { v: 8 }, { v: 10 }, { v: 9 }, { v: 12 }],
+  orders: [{ v: 12 }, { v: 15 }, { v: 14 }, { v: 18 }, { v: 16 }, { v: 20 }, { v: 19 }, { v: 22 }, { v: 21 }, { v: 25 }],
 };
 
 export default function Dashboard() {
-  const { restaurant, restaurantId, globalSelectedDate, setGlobalSelectedDate } = useAuthContext();
+  const { restaurant, restaurantId, globalStartDate, globalEndDate } = useAuthContext();
   const { t } = useI18n();
   const todayStr = useMemo(() => {
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
     return istTime.toISOString().split('T')[0];
   }, []);
-  const { metrics, loading: metricsLoading } = useDashboardMetrics(restaurantId, globalSelectedDate);
+  const isToday = globalStartDate === todayStr && globalEndDate === todayStr;
+  const isSingleDate = globalStartDate === globalEndDate;
+
+  const { metrics, orders, loading: metricsLoading } = useDashboardMetrics(restaurantId, globalStartDate, globalEndDate);
   useMenu(restaurantId);
   const [tables, setTables] = useState<Table[]>([]);
   useNow(1000);
@@ -73,28 +77,37 @@ export default function Dashboard() {
   const stats = [
     { 
       icon: DollarSign, 
-      label: globalSelectedDate === todayStr ? (t('dashboard.todayRevenue') || 'Today\'s Revenue') : 'Revenue', 
+      label: isToday ? (t('dashboard.todayRevenue') || 'Today\'s Revenue') : isSingleDate ? 'Revenue' : 'Range Revenue', 
       value: formatCurrency(metrics.todayRevenue, currency), 
       loading: metricsLoading,
-      trend: globalSelectedDate === todayStr ? '+8.2%' : undefined,
+      trend: isToday ? '+8.2%' : undefined,
       sparkData: mockSparklines.revenue,
       color: 'stroke-emerald-500'
     },
     { 
       icon: TrendingUp, 
-      label: globalSelectedDate === todayStr ? 'Avg Order Value (AOV)' : 'Date Avg Order Value', 
+      label: isToday ? 'Avg Order Value (AOV)' : isSingleDate ? 'Date Avg Order Value' : 'Range Avg Order Value', 
       value: formatCurrency(metrics.averageOrderValue, currency), 
       loading: metricsLoading,
-      trend: globalSelectedDate === todayStr ? '+2.4%' : undefined,
+      trend: isToday ? '+2.4%' : undefined,
       sparkData: mockSparklines.aov,
       color: 'stroke-indigo-500'
     },
     { 
+      icon: ShoppingCart, 
+      label: isToday ? (t('dashboard.todayOrders') || 'Today\'s Orders') : isSingleDate ? 'Total Orders' : 'Range Orders', 
+      value: metrics.todayOrdersCount, 
+      loading: metricsLoading,
+      trend: isToday ? '+5.4%' : undefined,
+      sparkData: mockSparklines.orders,
+      color: 'stroke-blue-500'
+    },
+    { 
       icon: Grid3X3, 
-      label: globalSelectedDate === todayStr ? (t('dashboard.activeTables') || 'Active Tables') : 'Tables Active', 
-      value: activeTables, 
+      label: isToday ? (t('dashboard.activeTables') || 'Active Tables') : isSingleDate ? 'Tables Active' : 'Range Tables Active', 
+      value: isToday ? activeTables : (metrics.activeTablesCount ?? 0), 
       loading: false,
-      trend: globalSelectedDate === todayStr ? 'Live' : undefined,
+      trend: isToday ? 'Live' : undefined,
       sparkData: mockSparklines.tables,
       color: 'stroke-amber-500'
     },
@@ -117,16 +130,6 @@ export default function Dashboard() {
             <p className="text-slate-500 dark:text-premium-muted text-sm mt-1">{t('dashboard.greeting')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 select-none">
-            <input
-              type="date"
-              value={globalSelectedDate}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setGlobalSelectedDate(e.target.value);
-                }
-              }}
-              className="bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-premium-border text-slate-700 dark:text-premium-text text-sm px-3.5 py-2 rounded-xl transition duration-150 font-bold shadow-sm focus:outline-none focus:border-premium-primary h-[40px]"
-            />
             <button
               onClick={copyLink}
               className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-premium-border text-slate-700 dark:text-premium-text hover:bg-slate-50 dark:hover:bg-premium-hover text-sm px-4 py-2.5 rounded-xl transition duration-150 font-bold shadow-sm h-[40px]"
@@ -169,7 +172,7 @@ export default function Dashboard() {
                   {loading ? (
                     <Skeleton className="h-9 w-20 bg-slate-200 dark:bg-premium-border rounded-lg" />
                   ) : (
-                    <p className="text-slate-900 dark:text-premium-text text-[36px] font-extrabold leading-none tracking-tight truncate">{value}</p>
+                    <p className="text-slate-900 dark:text-premium-text text-2xl sm:text-3xl font-extrabold leading-none tracking-tight whitespace-nowrap">{value}</p>
                   )}
                   <p className="text-slate-500 dark:text-premium-muted text-[10px] font-bold uppercase tracking-wider mt-2.5 truncate">{label}</p>
                 </div>
@@ -209,32 +212,61 @@ export default function Dashboard() {
             </div>
 
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 shadow-sm dark:shadow-premium">
-              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold mb-4">{t('dashboard.tableOverview')}</h3>
+              <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold mb-4">
+                {isToday ? t('dashboard.tableOverview') : 'Historical Table Activity'}
+              </h3>
               <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
-                {tables.map(table => (
-                  <div
-                    key={table.id}
-                    className={`w-full aspect-square rounded-xl border flex flex-col items-center justify-center transition-all duration-150 ${
-                      table.status === 'available' ? 'border-premium-success bg-premium-success/10 text-premium-success hover:bg-premium-success/15' :
-                      table.status === 'occupied' ? 'border-premium-warning bg-premium-warning/10 text-premium-warning hover:bg-premium-warning/15' :
-                      'border-slate-200 dark:border-premium-border bg-slate-50 dark:bg-premium-bg/50 text-slate-400 dark:text-premium-muted'
-                    }`}
-                  >
-                    <span className="font-extrabold text-sm select-none">{table.number}</span>
-                  </div>
-                ))}
+                {tables.map(table => {
+                  const hasPastOrders = !isToday && orders.some(o => o.tableNumber === table.number);
+                  const isOccupied = isToday && table.status === 'occupied';
+                  const isAvailable = isToday && table.status === 'available';
+
+                  let bgClass = 'border-slate-200 dark:border-premium-border bg-slate-50 dark:bg-premium-bg/50 text-slate-400 dark:text-premium-muted';
+                  if (isToday) {
+                    if (isOccupied) {
+                      bgClass = 'border-premium-warning bg-premium-warning/10 text-premium-warning hover:bg-premium-warning/15';
+                    } else if (isAvailable) {
+                      bgClass = 'border-premium-success bg-premium-success/10 text-premium-success hover:bg-premium-success/15';
+                    }
+                  } else {
+                    if (hasPastOrders) {
+                      bgClass = 'border-premium-primary bg-premium-primary/10 text-premium-primary hover:bg-premium-primary/15';
+                    }
+                  }
+
+                  return (
+                    <div
+                      key={table.id}
+                      className={`w-full aspect-square rounded-xl border flex flex-col items-center justify-center transition-all duration-150 ${bgClass}`}
+                    >
+                      <span className="font-extrabold text-sm select-none">{table.number}</span>
+                    </div>
+                  );
+                })}
               </div>
               <div className="flex items-center gap-4 mt-6 border-t border-slate-200 dark:border-premium-border/40 pt-4">
-                {[
-                  { color: 'bg-premium-success', label: t('dashboard.available') },
-                  { color: 'bg-premium-warning', label: t('dashboard.occupied') },
-                  { color: 'bg-slate-300 dark:bg-premium-border', label: t('dashboard.inactive') },
-                ].map(({ color, label }) => (
-                  <div key={label} className="flex items-center gap-2 select-none">
-                    <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
-                    <span className="text-slate-500 dark:text-premium-muted text-xs font-semibold">{label}</span>
-                  </div>
-                ))}
+                {isToday ? (
+                  [
+                    { color: 'bg-premium-success', label: t('dashboard.available') },
+                    { color: 'bg-premium-warning', label: t('dashboard.occupied') },
+                    { color: 'bg-slate-300 dark:bg-premium-border', label: t('dashboard.inactive') },
+                  ].map(({ color, label }) => (
+                    <div key={label} className="flex items-center gap-2 select-none">
+                      <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                      <span className="text-slate-500 dark:text-premium-muted text-xs font-semibold">{label}</span>
+                    </div>
+                  ))
+                ) : (
+                  [
+                    { color: 'bg-premium-primary', label: 'Had Orders' },
+                    { color: 'bg-slate-300 dark:bg-premium-border', label: 'No Orders' },
+                  ].map(({ color, label }) => (
+                    <div key={label} className="flex items-center gap-2 select-none">
+                      <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
+                      <span className="text-slate-500 dark:text-premium-muted text-xs font-semibold">{label}</span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>

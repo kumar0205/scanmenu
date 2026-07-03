@@ -14,8 +14,9 @@ interface AuthContextType {
   loading: boolean;
   setRestaurant: (r: Restaurant | null) => void;
   isDemo: boolean;
-  globalSelectedDate: string;
-  setGlobalSelectedDate: (d: string) => void;
+  globalStartDate: string;
+  globalEndDate: string;
+  setGlobalDateRange: (start: string, end: string) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -26,16 +27,27 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   setRestaurant: () => {},
   isDemo: false,
-  globalSelectedDate: '',
-  setGlobalSelectedDate: () => {},
+  globalStartDate: '',
+  globalEndDate: '',
+  setGlobalDateRange: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [globalSelectedDate, setGlobalSelectedDate] = useState(() => {
+  const [globalStartDate, setGlobalStartDate] = useState(() => {
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
     return istTime.toISOString().split('T')[0];
   });
+  const [globalEndDate, setGlobalEndDate] = useState(() => {
+    const now = new Date();
+    const istTime = new Date(now.getTime() + (330 * 60000));
+    return istTime.toISOString().split('T')[0];
+  });
+
+  const setGlobalDateRange = (start: string, end: string) => {
+    setGlobalStartDate(start);
+    setGlobalEndDate(end);
+  };
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<string | null>(() => localStorage.getItem('scanmenu_user_role'));
   const [restaurant, setRestaurant] = useState<Restaurant | null>(() => {
@@ -172,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [restaurant?.id]);
 
   return (
-    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, isDemo: false, globalSelectedDate, setGlobalSelectedDate }}>
+    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, isDemo: false, globalStartDate, globalEndDate, setGlobalDateRange }}>
       {children}
     </AuthContext.Provider>
   );

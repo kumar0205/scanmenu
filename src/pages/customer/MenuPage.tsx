@@ -1529,7 +1529,7 @@ export default function MenuPage() {
                       onClick={() => setIsParcel(!isParcel)}
                       className="flex items-center justify-between py-1 pt-1.5 border-t border-stone-100 cursor-pointer select-none"
                     >
-                      <span className="text-[13px] font-semibold text-stone-700">Parcel this order</span>
+                      <span className="text-[13px] font-semibold text-stone-700">Takeaway this order</span>
                       <input
                         type="checkbox"
                         checked={isParcel}

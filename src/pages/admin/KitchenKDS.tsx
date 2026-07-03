@@ -511,7 +511,7 @@ export default function KitchenKDS() {
                       </div>
                       {alert.tableNumber === 'Takeaway' || !alert.tableNumber ? (
                         <span className="inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 dark:text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                          <ShoppingBag className="w-3.5 h-3.5" /> Parcel
+                          <ShoppingBag className="w-3.5 h-3.5" /> Takeaway
                         </span>
                       ) : (
                         <span className="text-xs font-bold bg-slate-100 dark:bg-premium-bg text-slate-600 dark:text-zinc-400 px-2.5 py-0.5 rounded-full">
@@ -585,8 +585,8 @@ export default function KitchenKDS() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-lg text-slate-900 dark:text-white whitespace-nowrap shrink-0">Order #{orderNum}</span>
                           {order.isParcel || order.tableNumber === 'Takeaway' ? (
-                            <span className="inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 dark:text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded uppercase tracking-wider shrink-0" title="Parcel Order">
-                              <ShoppingBag className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" /> Parcel
+                            <span className="inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 dark:text-amber-400 text-xs font-bold px-2.5 py-0.5 rounded uppercase tracking-wider shrink-0" title="Takeaway Order">
+                              <ShoppingBag className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" /> Takeaway
                             </span>
                           ) : (
                             <span className="text-xs bg-slate-100 dark:bg-premium-bg text-slate-600 dark:text-zinc-400 font-semibold px-2 py-0.5 rounded whitespace-nowrap shrink-0">

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { 
   Bike, Phone, Loader2, Search, MessageSquare, CreditCard, Download
 } from 'lucide-react';
-import { collection, query, where, onSnapshot, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { useAuthContext } from '../../context/AuthContext';
 import { AdminHeader } from '../../components/layout/AdminHeader';
@@ -16,7 +16,7 @@ import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 
 export default function Riders() {
-  const { restaurantId, user, restaurant, globalSelectedDate } = useAuthContext();
+  const { restaurantId, user, restaurant, globalStartDate, globalEndDate } = useAuthContext();
   const currency = restaurant?.currency ?? '₹';
 
   const [riders, setRiders] = useState<DeliveryBoy[]>([]);
@@ -39,12 +39,17 @@ export default function Riders() {
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
     const todayStr = istTime.toISOString().split('T')[0];
-    const targetDateStr = globalSelectedDate || todayStr;
+    const startDate = globalStartDate || todayStr;
+    const endDate = globalEndDate || todayStr;
 
-    if (targetDateStr !== todayStr) {
-      setLoading(true);
-      let activeUnsub: (() => void) | null = null;
-      const snapRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', targetDateStr);
+    if (startDate === todayStr && endDate === todayStr) {
+      const unsub = startActiveSubscriptions(todayStr);
+      return unsub;
+    }
+
+    if (startDate === endDate) {
+      // Single past date snapshot loading
+      const snapRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', startDate);
       getDoc(snapRef).then((snapDoc) => {
         if (snapDoc.exists()) {
           const snapData = snapDoc.data();
@@ -52,19 +57,39 @@ export default function Riders() {
           setOrders((snapData.orders || []).filter((o: any) => o.orderType === 'delivery'));
           setLoading(false);
         } else {
-          activeUnsub = startActiveSubscriptions(targetDateStr);
+          fallbackFetchRidersRange(startDate, endDate);
         }
       }).catch(err => {
         console.error("Failed to load snapshot riders:", err);
-        activeUnsub = startActiveSubscriptions(targetDateStr);
+        fallbackFetchRidersRange(startDate, endDate);
       });
-      return () => {
-        if (activeUnsub) activeUnsub();
-      };
+    } else {
+      fallbackFetchRidersRange(startDate, endDate);
     }
+    return;
 
-    const unsub = startActiveSubscriptions(todayStr);
-    return unsub;
+    async function fallbackFetchRidersRange(start: string, end: string) {
+      try {
+        const ridersSnap = await getDocs(collection(db, 'deliveryBoys'));
+        const ridersList = ridersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() } as DeliveryBoy));
+        setRiders(ridersList);
+
+        const ordersRef = collection(db, 'restaurants', restaurantId!, 'orders');
+        const q = query(
+          ordersRef,
+          where('orderType', '==', 'delivery'),
+          where('orderDate', '>=', start),
+          where('orderDate', '<=', end)
+        );
+        const snap = await getDocs(q);
+        const rangeOrders = snap.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+        setOrders(rangeOrders);
+        setLoading(false);
+      } catch (err) {
+        console.error("Failed to fetch range riders data:", err);
+        setLoading(false);
+      }
+    }
 
     function startActiveSubscriptions(dateStr: string) {
       // 1. Listen to all platform riders
@@ -95,7 +120,7 @@ export default function Riders() {
         unsubOrders();
       };
     }
-  }, [restaurantId, globalSelectedDate]);
+  }, [restaurantId, globalStartDate, globalEndDate]);
 
   // Calculations for dashboard metrics
   const totalRidersCount = riders.length;

@@ -51,6 +51,9 @@ const translations = {
     'header.title.settings': 'Settings',
     
     // Generic
+    'generic.goodMorning': 'Good Morning',
+    'generic.goodAfternoon': 'Good Afternoon',
+    'generic.goodEvening': 'Good Evening',
     'generic.save': 'Save',
     'generic.cancel': 'Cancel',
     'generic.add': 'Add',
@@ -198,6 +201,9 @@ const translations = {
     'header.title.subscription': 'చందా',
     'header.title.settings': 'సెట్టింగ్‌లు',
     
+    'generic.goodMorning': 'శుభోదయం',
+    'generic.goodAfternoon': 'శుభ మధ్యాహ్నం',
+    'generic.goodEvening': 'శుభ సాయంత్రం',
     'generic.save': 'సేవ్ చేయండి',
     'generic.cancel': 'రద్దు చేయండి',
     'generic.add': 'జోడించు',
@@ -338,6 +344,9 @@ const translations = {
     'header.title.subscription': 'सदस्यता',
     'header.title.settings': 'सेटिंग्स',
     
+    'generic.goodMorning': 'सुप्रभात',
+    'generic.goodAfternoon': 'शुभ दोपहर',
+    'generic.goodEvening': 'शुभ संध्या',
     'generic.save': 'सहेजें',
     'generic.cancel': 'रद्द करें',
     'generic.add': 'जोड़ें',

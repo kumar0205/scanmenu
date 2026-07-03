@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { subscribeToOrders } from '../firebase/db';
 import type { Order } from '../types';
-import { doc, getDoc, setDoc, getDocs, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, getDocs, collection, Timestamp, query, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
 export interface DashboardMetrics {
@@ -19,9 +19,10 @@ export interface DashboardMetrics {
   deliveryCount: number;
   topItems: Array<{ name: string; qty: number }>;
   recentOrders: Order[];
+  activeTablesCount?: number;
 }
 
-export function useDashboardMetrics(restaurantId: string | null, selectedDateStr?: string) {
+export function useDashboardMetrics(restaurantId: string | null, startDateStr?: string, endDateStr?: string) {
   const [metrics, setMetrics] = useState<DashboardMetrics>({
     todayRevenue: 0,
     todayOrdersCount: 0,
@@ -36,8 +37,10 @@ export function useDashboardMetrics(restaurantId: string | null, selectedDateStr
     dineInCount: 0,
     deliveryCount: 0,
     topItems: [],
-    recentOrders: []
+    recentOrders: [],
+    activeTablesCount: 0
   });
+  const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -46,157 +49,13 @@ export function useDashboardMetrics(restaurantId: string | null, selectedDateStr
     const now = new Date();
     const istTime = new Date(now.getTime() + (330 * 60000));
     const todayStr = istTime.toISOString().split('T')[0];
-    const targetDateStr = selectedDateStr || todayStr;
+    const startDate = startDateStr || todayStr;
+    const endDate = endDateStr || todayStr;
 
-    // IF past date, query snapshot first
-    if (targetDateStr !== todayStr) {
-      setLoading(true);
-      const snapshotRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', targetDateStr);
-      getDoc(snapshotRef).then((snapDoc) => {
-        if (snapDoc.exists()) {
-          const snapData = snapDoc.data();
-          setMetrics(snapData.metrics);
-          setLoading(false);
-        } else {
-          // Fallback: calculate from all orders if snapshot not present
-          calculateFromOrdersFallback(targetDateStr);
-        }
-      }).catch(err => {
-        console.error("Failed to load snapshot:", err);
-        calculateFromOrdersFallback(targetDateStr);
-      });
-      return;
-    }
-
-    // IF today, subscribe to live orders and auto-save the snapshot
-    const unsubscribe = subscribeToOrders(restaurantId, async (allOrders) => {
-      const todayOrders = allOrders.filter(o => o.orderDate === todayStr);
-
-      const completedOrders = todayOrders.filter(
-        o => o.status !== 'cancelled' && (o.status === 'completed' || o.status === 'served' || o.status === 'delivered' || o.paymentStatus === 'paid')
-      );
-      const todayRevenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
-
-      let pendingCount = 0;
-      let preparingCount = 0;
-      let readyCount = 0;
-      let servedCount = 0;
-      let outForDeliveryCount = 0;
-      let deliveredCount = 0;
-      let cancelledCount = 0;
-      let dineInCount = 0;
-      let deliveryCount = 0;
-
-      todayOrders.forEach(o => {
-        const status = o.status;
-        if (status === 'pending') pendingCount++;
-        else if (status === 'preparing') preparingCount++;
-        else if (status === 'ready') readyCount++;
-        else if (status === 'served' || status === 'completed') servedCount++;
-        else if (status === 'out_for_delivery' || (status as any) === 'outForDelivery') outForDeliveryCount++;
-        else if (status === 'delivered') deliveredCount++;
-        else if (status === 'cancelled') cancelledCount++;
-
-        if (status !== 'cancelled') {
-          if (o.orderType === 'delivery') {
-            deliveryCount++;
-          } else {
-            dineInCount++;
-          }
-        }
-      });
-
-      const validOrdersCount = todayOrders.filter(o => o.status !== 'cancelled').length;
-      const averageOrderValue = validOrdersCount > 0 ? todayRevenue / validOrdersCount : 0;
-
-      const itemQtyMap: Record<string, { name: string; qty: number }> = {};
-      todayOrders.forEach(o => {
-        if (o.status !== 'cancelled') {
-          o.items.forEach(item => {
-            const key = item.itemId;
-            if (!itemQtyMap[key]) {
-              itemQtyMap[key] = { name: item.name, qty: 0 };
-            }
-            itemQtyMap[key].qty += item.qty;
-          });
-        }
-      });
-
-      const topItems = Object.values(itemQtyMap)
-        .sort((a, b) => b.qty - a.qty)
-        .slice(0, 5);
-
-      const calculatedMetrics = {
-        todayRevenue,
-        todayOrdersCount: validOrdersCount,
-        averageOrderValue,
-        pendingCount,
-        preparingCount,
-        readyCount,
-        servedCount,
-        outForDeliveryCount,
-        deliveredCount,
-        cancelledCount,
-        dineInCount,
-        deliveryCount,
-        topItems,
-        recentOrders: allOrders.slice(0, 5)
-      };
-
-      setMetrics(calculatedMetrics);
-      setLoading(false);
-
-      // Auto-save this snapshot tonight/now!
-      try {
-        // Fetch all platform riders to snapshot their metrics too
-        const ridersSnap = await getDocs(collection(db, 'deliveryBoys'));
-        const ridersList = ridersSnap.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            name: data.name || '',
-            phone: data.phone || '',
-            vehicle: data.vehicle || '',
-            isOnline: data.isOnline || false,
-            status: data.status || '',
-            deliveriesToday: data.deliveriesToday || 0,
-            earningsToday: data.earningsToday || 0,
-            rating: data.rating || 0
-          };
-        });
-
-        // Save snapshot document
-        const snapshotRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', todayStr);
-        await setDoc(snapshotRef, {
-          date: todayStr,
-          metrics: calculatedMetrics,
-          orders: todayOrders.map(o => ({
-            id: o.id || '',
-            dailyOrderId: o.dailyOrderId || '',
-            customerName: o.customerName || '',
-            customerPhone: o.customerPhone || '',
-            orderType: o.orderType || '',
-            status: o.status || '',
-            paymentStatus: o.paymentStatus || '',
-            paymentMethod: o.paymentMethod || '',
-            totalAmount: o.totalAmount || 0,
-            createdAt: o.createdAt || null,
-            items: o.items || []
-          })),
-          riders: ridersList,
-          updatedAt: Timestamp.now()
-        });
-      } catch (err) {
-        console.error("Failed to auto-save daily snapshot:", err);
-      }
-    });
-
-    return unsubscribe;
-
-    // Fallback calculator for past dates if snapshot doesn't exist yet
-    function calculateFromOrdersFallback(dateStr: string) {
-      subscribeToOrders(restaurantId!, (allOrders) => {
-        const todayOrders = allOrders.filter(o => o.orderDate === dateStr);
+    // IF both start and end date are today, subscribe live
+    if (startDate === todayStr && endDate === todayStr) {
+      const unsubscribe = subscribeToOrders(restaurantId, async (allOrders) => {
+        const todayOrders = allOrders.filter(o => o.orderDate === todayStr);
 
         const completedOrders = todayOrders.filter(
           o => o.status !== 'cancelled' && (o.status === 'completed' || o.status === 'served' || o.status === 'delivered' || o.paymentStatus === 'paid')
@@ -252,7 +111,14 @@ export function useDashboardMetrics(restaurantId: string | null, selectedDateStr
           .sort((a, b) => b.qty - a.qty)
           .slice(0, 5);
 
-        setMetrics({
+        const uniqueTables = new Set(
+          todayOrders
+            .filter(o => o.orderType !== 'delivery' && o.tableNumber)
+            .map(o => o.tableNumber)
+        );
+        const activeTablesCount = uniqueTables.size;
+
+        const calculatedMetrics = {
           todayRevenue,
           todayOrdersCount: validOrdersCount,
           averageOrderValue,
@@ -266,12 +132,240 @@ export function useDashboardMetrics(restaurantId: string | null, selectedDateStr
           dineInCount,
           deliveryCount,
           topItems,
-          recentOrders: allOrders.slice(0, 5)
-        });
-        setLoading(false);
-      });
-    }
-  }, [restaurantId, selectedDateStr]);
+          recentOrders: allOrders.slice(0, 5),
+          activeTablesCount
+        };
 
-  return { metrics, loading };
+        setMetrics(calculatedMetrics);
+        setOrders(todayOrders);
+        setLoading(false);
+
+        // Auto-save this snapshot tonight/now!
+        try {
+          // Fetch all platform riders to snapshot their metrics too
+          const ridersSnap = await getDocs(collection(db, 'deliveryBoys'));
+          const ridersList = ridersSnap.docs.map(doc => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              name: data.name || '',
+              phone: data.phone || '',
+              vehicle: data.vehicle || '',
+              isOnline: data.isOnline || false,
+              status: data.status || '',
+              deliveriesToday: data.deliveriesToday || 0,
+              earningsToday: data.earningsToday || 0,
+              rating: data.rating || 0
+            };
+          });
+
+          // Save snapshot document
+          const snapshotRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', todayStr);
+          await setDoc(snapshotRef, {
+            date: todayStr,
+            metrics: calculatedMetrics,
+            orders: todayOrders.map(o => ({
+              id: o.id || '',
+              dailyOrderId: o.dailyOrderId || '',
+              customerName: o.customerName || '',
+              customerPhone: o.customerPhone || '',
+              orderType: o.orderType || '',
+              status: o.status || '',
+              paymentStatus: o.paymentStatus || '',
+              paymentMethod: o.paymentMethod || '',
+              totalAmount: o.totalAmount || 0,
+              createdAt: o.createdAt || null,
+              items: o.items || [],
+              tableId: o.tableId || '',
+              tableNumber: o.tableNumber || '',
+              orderDate: o.orderDate || '',
+              assignedRiderId: o.assignedRiderId || null,
+              assignedRiderName: o.assignedRiderName || null,
+              address: o.address || null
+            })),
+            riders: ridersList,
+            updatedAt: Timestamp.now()
+          });
+        } catch (err) {
+          console.error("Failed to auto-save daily snapshot:", err);
+        }
+      });
+
+      return unsubscribe;
+    }
+
+    // Otherwise, past date or custom range
+    setLoading(true);
+
+    if (startDate === endDate) {
+      // Single past date snapshot checking
+      const snapshotRef = doc(db, 'restaurants', restaurantId, 'dailySnapshots', startDate);
+      getDoc(snapshotRef).then((snapDoc) => {
+        if (snapDoc.exists()) {
+          const snapData = snapDoc.data();
+          setMetrics(snapData.metrics);
+          setOrders(snapData.orders || []);
+          setLoading(false);
+        } else {
+          calculateFromOrdersFallback(startDate, endDate);
+        }
+      }).catch(err => {
+        console.error("Failed to load snapshot:", err);
+        calculateFromOrdersFallback(startDate, endDate);
+      });
+    } else {
+      // Range query
+      calculateFromOrdersFallback(startDate, endDate);
+    }
+    return;
+
+    // Fallback/Range calculator
+    async function calculateFromOrdersFallback(start: string, end: string) {
+      try {
+        const ordersRef = collection(db, 'restaurants', restaurantId!, 'orders');
+        const q = query(
+          ordersRef,
+          where('orderDate', '>=', start),
+          where('orderDate', '<=', end)
+        );
+        const querySnapshot = await getDocs(q);
+        const todayOrders = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+
+        const completedOrders = todayOrders.filter(
+          o => o.status !== 'cancelled' && (o.status === 'completed' || o.status === 'served' || o.status === 'delivered' || o.paymentStatus === 'paid')
+        );
+        const todayRevenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+
+        let pendingCount = 0;
+        let preparingCount = 0;
+        let readyCount = 0;
+        let servedCount = 0;
+        let outForDeliveryCount = 0;
+        let deliveredCount = 0;
+        let cancelledCount = 0;
+        let dineInCount = 0;
+        let deliveryCount = 0;
+
+        todayOrders.forEach(o => {
+          const status = o.status;
+          if (status === 'pending') pendingCount++;
+          else if (status === 'preparing') preparingCount++;
+          else if (status === 'ready') readyCount++;
+          else if (status === 'served' || status === 'completed') servedCount++;
+          else if (status === 'out_for_delivery' || (status as any) === 'outForDelivery') outForDeliveryCount++;
+          else if (status === 'delivered') deliveredCount++;
+          else if (status === 'cancelled') cancelledCount++;
+
+          if (status !== 'cancelled') {
+            if (o.orderType === 'delivery') {
+              deliveryCount++;
+            } else {
+              dineInCount++;
+            }
+          }
+        });
+
+        const validOrdersCount = todayOrders.filter(o => o.status !== 'cancelled').length;
+        const averageOrderValue = validOrdersCount > 0 ? todayRevenue / validOrdersCount : 0;
+
+        const itemQtyMap: Record<string, { name: string; qty: number }> = {};
+        todayOrders.forEach(o => {
+          if (o.status !== 'cancelled') {
+            o.items.forEach(item => {
+              const key = item.itemId;
+              if (!itemQtyMap[key]) {
+                itemQtyMap[key] = { name: item.name, qty: 0 };
+              }
+              itemQtyMap[key].qty += item.qty;
+            });
+          }
+        });
+
+        const topItems = Object.values(itemQtyMap)
+          .sort((a, b) => b.qty - a.qty)
+          .slice(0, 5);
+
+        const uniqueTables = new Set(
+          todayOrders
+            .filter(o => o.orderType !== 'delivery' && o.tableNumber)
+            .map(o => o.tableNumber)
+        );
+        const activeTablesCount = uniqueTables.size;
+
+        const calculatedMetrics = {
+          todayRevenue,
+          todayOrdersCount: validOrdersCount,
+          averageOrderValue,
+          pendingCount,
+          preparingCount,
+          readyCount,
+          servedCount,
+          outForDeliveryCount,
+          deliveredCount,
+          cancelledCount,
+          dineInCount,
+          deliveryCount,
+          topItems,
+          recentOrders: todayOrders.slice(0, 5),
+          activeTablesCount
+        };
+
+        setMetrics(calculatedMetrics);
+        setOrders(todayOrders);
+        setLoading(false);
+
+        // Save snapshot ONLY if start === end (meaning single past date)
+        if (start === end) {
+          const ridersSnap = await getDocs(collection(db, 'deliveryBoys'));
+          const ridersList = ridersSnap.docs.map(doc => {
+            const data = doc.data();
+            return {
+              id: doc.id,
+              name: data.name || '',
+              phone: data.phone || '',
+              vehicle: data.vehicle || '',
+              isOnline: data.isOnline || false,
+              status: data.status || '',
+              deliveriesToday: data.deliveriesToday || 0,
+              earningsToday: data.earningsToday || 0,
+              rating: data.rating || 0
+            };
+          });
+
+          const snapshotRef = doc(db, 'restaurants', restaurantId!, 'dailySnapshots', start);
+          await setDoc(snapshotRef, {
+            date: start,
+            metrics: calculatedMetrics,
+            orders: todayOrders.map(o => ({
+              id: o.id || '',
+              dailyOrderId: o.dailyOrderId || '',
+              customerName: o.customerName || '',
+              customerPhone: o.customerPhone || '',
+              orderType: o.orderType || '',
+              status: o.status || '',
+              paymentStatus: o.paymentStatus || '',
+              paymentMethod: o.paymentMethod || '',
+              totalAmount: o.totalAmount || 0,
+              createdAt: o.createdAt || null,
+              items: o.items || [],
+              tableId: o.tableId || '',
+              tableNumber: o.tableNumber || '',
+              orderDate: o.orderDate || '',
+              assignedRiderId: o.assignedRiderId || null,
+              assignedRiderName: o.assignedRiderName || null,
+              address: o.address || null
+            })),
+            riders: ridersList,
+            updatedAt: Timestamp.now()
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch range metrics:", err);
+        setLoading(false);
+      }
+    }
+  }, [restaurantId, startDateStr, endDateStr]);
+
+  return { metrics, orders, loading };
 }
+

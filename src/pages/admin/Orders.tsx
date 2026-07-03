@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardList, ArrowUpDown, Bell, Bike, Search, Loader2, Send } from 'lucide-react';
+import { ClipboardList, ArrowUpDown, Bell, Bike, Search, Loader2, Send, User, Phone, MapPin, ShoppingBag, Clock } from 'lucide-react';
 import { AdminHeader } from '../../components/layout/AdminHeader';
 import { useWaterRequests } from '../../hooks/useWaterRequests';
 import { Badge, statusBadge } from '../../components/ui/Badge';
@@ -28,13 +28,24 @@ const DELIVERY_TABS = ['all', 'pending', 'accepted', 'out_for_delivery', 'delive
 type StatusTab = typeof NORMAL_TABS[number] | typeof DELIVERY_TABS[number];
 
 export default function Orders() {
-  const { restaurantId, restaurant, isDemo, globalSelectedDate } = useAuthContext();
+  const { restaurantId, restaurant, isDemo, globalStartDate, globalEndDate } = useAuthContext();
   const { t } = useI18n();
-  const { orders, loading } = useOrders(restaurantId, globalSelectedDate);
+
+  const dateGapDays = useMemo(() => {
+    if (!globalStartDate || !globalEndDate) return 0;
+    const start = new Date(globalStartDate);
+    const end = new Date(globalEndDate);
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  }, [globalStartDate, globalEndDate]);
+
+  const isRangeInvalid = dateGapDays > 30;
+
+  const { orders, loading } = useOrders(restaurantId, isRangeInvalid ? undefined : globalStartDate, isRangeInvalid ? undefined : globalEndDate);
   const { requests } = useWaterRequests(restaurantId);
   const pendingRequestsCount = requests.filter(r => r.status === 'pending').length;
   const [activeTab, setActiveTab] = useState<StatusTab>('all');
-  const [dateFilter, setDateFilter] = useState<'today' | '7days' | 'month'>('today');
   const [typeFilter, setTypeFilter] = useState<'all' | 'dinein' | 'delivery'>('all');
   const [sortOrder, setSortOrder] = useState<'latest' | 'oldest'>('oldest');
   const [isPlaceOrderOpen, setIsPlaceOrderOpen] = useState(false);
@@ -97,16 +108,7 @@ export default function Orders() {
     }
   }
 
-  const now = Date.now();
-  const dateThreshold = dateFilter === 'today'
-    ? new Date().setHours(0, 0, 0, 0)
-    : dateFilter === '7days'
-    ? now - 7 * 24 * 3600 * 1000
-    : now - 30 * 24 * 3600 * 1000;
-
   const filtered = orders.filter(o => {
-    const ts = typeof o.createdAt?.toMillis === 'function' ? o.createdAt.toMillis() : Date.now();
-    if (ts < dateThreshold) return false;
     if (typeFilter !== 'all') {
       const isDeliveryOrder = o.orderType === 'delivery';
       if (typeFilter === 'delivery' && !isDeliveryOrder) return false;
@@ -146,29 +148,26 @@ export default function Orders() {
   });
 
   const pendingCount = orders.filter(o => {
-    const ts = typeof o.createdAt?.toMillis === 'function' ? o.createdAt.toMillis() : Date.now();
     const isDeliveryOrder = o.orderType === 'delivery';
     if (typeFilter === 'delivery' && !isDeliveryOrder) return false;
     if (typeFilter === 'dinein' && isDeliveryOrder) return false;
-    return o.status === 'pending' && ts >= dateThreshold;
+    return o.status === 'pending';
   }).length;
 
   const acceptedCount = orders.filter(o => {
-    const ts = typeof o.createdAt?.toMillis === 'function' ? o.createdAt.toMillis() : Date.now();
     const isDeliveryOrder = o.orderType === 'delivery';
     if (typeFilter === 'delivery' && !isDeliveryOrder) return false;
     if (typeFilter === 'dinein' && isDeliveryOrder) return false;
     if (typeFilter === 'delivery') {
-      return (o.status === 'accepted' || o.status === 'preparing' || o.status === 'ready') && ts >= dateThreshold;
+      return (o.status === 'accepted' || o.status === 'preparing' || o.status === 'ready');
     }
-    return (o.status === 'accepted' || o.status === 'preparing' || o.status === 'ready' || o.status === 'out_for_delivery') && ts >= dateThreshold;
+    return (o.status === 'accepted' || o.status === 'preparing' || o.status === 'ready' || o.status === 'out_for_delivery');
   }).length;
 
   const outForDeliveryCount = orders.filter(o => {
-    const ts = typeof o.createdAt?.toMillis === 'function' ? o.createdAt.toMillis() : Date.now();
     const isDeliveryOrder = o.orderType === 'delivery';
     if (typeFilter === 'delivery' && !isDeliveryOrder) return false;
-    return o.status === 'out_for_delivery' && ts >= dateThreshold;
+    return o.status === 'out_for_delivery';
   }).length;
 
   const sortedFiltered = [...filtered].sort((a, b) => {
@@ -290,7 +289,7 @@ export default function Orders() {
               >
                 {tab === 'all' ? 'All' 
                   : tab === 'extra' ? 'Extra' 
-                  : tab === 'parcel' ? 'Parcel' 
+                  : tab === 'parcel' ? 'Takeaway' 
                   : tab === 'out_for_delivery' ? 'Out for Delivery'
                   : tab === 'delivered' ? 'Delivered'
                   : tab === 'cancelled' ? 'Cancelled'
@@ -309,32 +308,24 @@ export default function Orders() {
           </div>
 
           <div className="flex gap-3 items-center flex-wrap w-full xl:w-auto">
+            {/* Type Filter */}
             <select
               value={typeFilter}
               onChange={(e) => {
                 setTypeFilter(e.target.value as 'all' | 'dinein' | 'delivery');
                 setActiveTab('all');
               }}
-              className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-750 dark:text-premium-text hover:text-slate-950 dark:hover:text-premium-text text-xs font-bold rounded-xl px-4 py-2.5 focus:outline-none focus:border-premium-primary cursor-pointer transition select-none h-[38px]"
+              className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-755 dark:text-premium-text hover:text-slate-950 dark:hover:text-premium-text text-xs font-bold rounded-xl px-4 py-2.5 focus:outline-none focus:border-premium-primary cursor-pointer transition select-none h-[38px]"
             >
               <option value="all" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">All Types</option>
               <option value="dinein" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">🍽 Dine-In</option>
               <option value="delivery" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">🚴 Delivery</option>
             </select>
 
-            <select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as 'today' | '7days' | 'month')}
-              className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-750 dark:text-premium-text hover:text-slate-950 dark:hover:text-premium-text text-xs font-bold rounded-xl px-4 py-2.5 focus:outline-none focus:border-premium-primary cursor-pointer transition select-none h-[38px]"
-            >
-              <option value="today" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">Today</option>
-              <option value="7days" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">7 Days</option>
-              <option value="month" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">Month</option>
-            </select>
-
+            {/* Sort Order */}
             <button
               onClick={() => setSortOrder(prev => prev === 'latest' ? 'oldest' : 'latest')}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-50 dark:bg-premium-bg text-slate-650 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text border border-slate-200 dark:border-premium-border transition"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-50 dark:bg-premium-bg text-slate-650 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text border border-slate-200 dark:border-premium-border transition h-[38px]"
             >
               <ArrowUpDown className="w-3.5 h-3.5" />
               {sortOrder === 'latest' ? 'Latest First' : 'Oldest First'}
@@ -342,7 +333,15 @@ export default function Orders() {
           </div>
         </div>
 
-        {loading ? (
+        {isRangeInvalid ? (
+          <div className="text-center py-24 bg-white dark:bg-premium-card border border-premium-danger/20 rounded-2xl text-slate-400 dark:text-premium-muted space-y-3 shadow-sm bg-premium-danger/[0.02]">
+            <ClipboardList className="w-12 h-12 text-premium-danger mx-auto animate-bounce" />
+            <p className="text-sm font-bold text-premium-danger">Not Available</p>
+            <p className="text-xs text-slate-500 dark:text-premium-muted">
+              Maximum 30 days gap is allowed. Selected range has {dateGapDays} days.
+            </p>
+          </div>
+        ) : loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-56 bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl animate-pulse" />)}
           </div>
@@ -399,13 +398,13 @@ export default function Orders() {
               title={`Order Details #${openOrder.dailyOrderId || openOrder.id.slice(0, 8)}`}
               className="max-w-md"
             >
-              <div className="space-y-5 text-left text-sm text-slate-500 dark:text-premium-muted select-none">
+              <div className="space-y-5 text-left text-sm select-none">
                 {/* Status & Channel */}
-                <div className="flex justify-between items-center border-b border-slate-200 dark:border-premium-border pb-3">
-                  <div>
-                    <p className="text-[10px] text-slate-500 dark:text-premium-muted font-bold uppercase tracking-wider">Channel & Type</p>
-                    <p className="text-slate-900 dark:text-premium-text font-bold mt-0.5">
-                      {openOrder.orderType === 'delivery' ? '🚴 Online Delivery' : `🍽️ Dine-In (Table ${openOrder.tableNumber})`}
+                <div className="flex justify-between items-center border-b border-slate-100 dark:border-premium-border/40 pb-3.5">
+                  <div className="space-y-0.5">
+                    <p className="text-[10px] text-slate-400 dark:text-premium-muted font-bold uppercase tracking-wider">Channel & Type</p>
+                    <p className="text-slate-900 dark:text-premium-text font-extrabold text-sm flex items-center gap-1.5 mt-0.5">
+                      <span>{openOrder.orderType === 'delivery' ? '🚴 Online Delivery' : `🍽️ Dine-In (Table ${openOrder.tableNumber})`}</span>
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
@@ -427,32 +426,37 @@ export default function Orders() {
                         </Badge>
                       )}
                     </div>
-                    <span className="text-[10px] text-premium-muted/80 font-mono">
+                    <span className="text-[10px] text-slate-400 dark:text-premium-muted/80 font-mono flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-slate-400" />
                       {new Date(openOrder.createdAt?.toMillis ? openOrder.createdAt.toMillis() : Date.now()).toLocaleString()}
                     </span>
                   </div>
                 </div>
 
                 {/* Customer Details */}
-                <div className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 space-y-2">
-                  <h4 className="text-premium-primary font-extrabold text-xs uppercase tracking-wider">Customer Info</h4>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="bg-slate-50 dark:bg-premium-bg/40 border border-slate-100 dark:border-premium-border/30 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center gap-1.5 border-b border-slate-200/50 dark:border-premium-border/20 pb-2">
+                    <User className="w-4 h-4 text-premium-primary" />
+                    <h4 className="text-slate-900 dark:text-premium-text font-extrabold text-xs uppercase tracking-wider">Customer Info</h4>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-xs">
                     <div>
-                      <span className="text-slate-500 dark:text-premium-muted block">Name</span>
+                      <span className="text-slate-400 dark:text-premium-muted font-bold block mb-0.5">Name</span>
                       <span className="text-slate-900 dark:text-premium-text font-bold">{openOrder.customerName || 'Guest'}</span>
                     </div>
                     {openOrder.customerPhone && (
                       <div>
-                        <span className="text-slate-500 dark:text-premium-muted block">Phone</span>
-                        <a href={`tel:${openOrder.customerPhone}`} className="text-premium-primary hover:underline font-bold">
+                        <span className="text-slate-400 dark:text-premium-muted font-bold block mb-0.5">Phone</span>
+                        <a href={`tel:${openOrder.customerPhone}`} className="text-premium-primary hover:underline font-bold flex items-center gap-1 mt-0.5">
+                          <Phone className="w-3.5 h-3.5 text-premium-primary" />
                           {openOrder.customerPhone}
                         </a>
                       </div>
                     )}
                   </div>
                   {openOrder.orderType === 'delivery' && openOrder.assignedRiderId && (
-                    <div className="pt-2 border-t border-slate-200 dark:border-premium-border/50 text-xs">
-                      <span className="text-slate-500 dark:text-premium-muted block">Assigned Rider</span>
+                    <div className="pt-2.5 border-t border-slate-200/50 dark:border-premium-border/20 text-xs">
+                      <span className="text-slate-400 dark:text-premium-muted block">Assigned Rider</span>
                       <span className="text-premium-warning font-bold flex items-center gap-1.5 mt-0.5">
                         <span>🚴</span>
                         <span>{openOrder.assignedRiderName || 'Rider'}</span>
@@ -463,28 +467,36 @@ export default function Orders() {
 
                 {/* Delivery Address Details */}
                 {openOrder.orderType === 'delivery' && openOrder.address && (
-                  <div className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 space-y-2">
-                    <h4 className="text-premium-primary font-extrabold text-xs uppercase tracking-wider">Delivery Address</h4>
+                  <div className="bg-slate-50 dark:bg-premium-bg/40 border border-slate-100 dark:border-premium-border/30 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center gap-1.5 border-b border-slate-200/50 dark:border-premium-border/20 pb-2">
+                      <MapPin className="w-4 h-4 text-premium-primary" />
+                      <h4 className="text-slate-900 dark:text-premium-text font-extrabold text-xs uppercase tracking-wider">Delivery Address</h4>
+                    </div>
                     <div className="text-xs space-y-1">
                       <p className="text-slate-900 dark:text-premium-text font-bold">{openOrder.address.name} ({openOrder.address.phone})</p>
-                      <p className="text-slate-600 dark:text-premium-muted leading-relaxed">{openOrder.address.address}, {openOrder.address.street}</p>
+                      <p className="text-slate-650 dark:text-premium-muted leading-relaxed mt-1">{openOrder.address.address}, {openOrder.address.street}</p>
                       {openOrder.address.landmark && (
-                        <p className="text-slate-500 dark:text-premium-muted/70 italic mt-0.5">Landmark: {openOrder.address.landmark}</p>
+                        <p className="text-slate-500 dark:text-premium-muted/70 italic mt-1 bg-amber-50 dark:bg-premium-bg/30 px-2 py-1 rounded border border-amber-100 dark:border-premium-border/20 w-fit">
+                          Landmark: {openOrder.address.landmark}
+                        </p>
                       )}
-                      <p className="text-slate-600 dark:text-premium-muted">{openOrder.address.town}</p>
+                      <p className="text-slate-650 dark:text-premium-muted mt-1 font-semibold">{openOrder.address.town}</p>
                     </div>
                   </div>
                 )}
 
                 {/* Items List */}
                 <div className="space-y-2">
-                  <h4 className="text-slate-900 dark:text-premium-text font-bold text-xs uppercase tracking-wider">Ordered Items</h4>
-                  <div className="border border-slate-200 dark:border-premium-border rounded-xl p-4 space-y-2.5 bg-slate-50 dark:bg-premium-bg">
+                  <div className="flex items-center gap-1.5">
+                    <ShoppingBag className="w-4 h-4 text-premium-primary" />
+                    <h4 className="text-slate-900 dark:text-premium-text font-extrabold text-xs uppercase tracking-wider">Ordered Items</h4>
+                  </div>
+                  <div className="border border-slate-100 dark:border-premium-border/30 rounded-2xl p-4 space-y-3 bg-slate-50 dark:bg-premium-bg/40">
                     {openOrder.items.map((item, i) => (
-                      <div key={i} className="flex justify-between items-center text-xs">
+                      <div key={i} className="flex justify-between items-center text-xs pb-2 border-b border-slate-200/50 dark:border-premium-border/10 last:border-b-0 last:pb-0">
                         <div className="flex items-center gap-2">
-                          <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${item.isVeg ? 'bg-premium-success' : 'bg-premium-danger'}`} />
-                          <span className="text-premium-text font-bold">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.isVeg ? 'bg-premium-success' : 'bg-premium-danger'}`} />
+                          <span className="text-slate-900 dark:text-premium-text font-bold">
                             {item.qty}x {item.name}
                             {item.isExtra && (
                               <span className="ml-2 px-1.5 py-0.5 rounded text-[8px] font-extrabold bg-premium-warning/15 text-premium-warning border border-premium-warning/30 uppercase tracking-wide">
@@ -493,7 +505,7 @@ export default function Orders() {
                             )}
                           </span>
                         </div>
-                        <span className="text-premium-text font-bold">{currency}{item.price * item.qty}</span>
+                        <span className="text-slate-900 dark:text-premium-text font-bold">{currency}{item.price * item.qty}</span>
                       </div>
                     ))}
                   </div>
@@ -501,39 +513,39 @@ export default function Orders() {
 
                 {/* Note / Special request */}
                 {openOrder.note && (
-                  <div className="bg-premium-warning/5 border border-premium-warning/20 rounded-xl p-4 text-xs">
-                    <span className="text-premium-warning font-bold block mb-0.5">Special Instructions:</span>
-                    <p className="text-premium-text font-mono leading-relaxed">{openOrder.note}</p>
+                  <div className="bg-amber-500/5 border border-amber-500/20 rounded-2xl p-4 text-xs space-y-1">
+                    <span className="text-amber-500 font-extrabold uppercase tracking-wider block text-[10px]">Special Instructions</span>
+                    <p className="text-slate-800 dark:text-premium-text font-medium leading-relaxed">{openOrder.note}</p>
                   </div>
                 )}
 
                 {/* Price breakdown */}
-                <div className="border-t border-slate-200 dark:border-premium-border pt-3 space-y-1.5 text-xs">
+                <div className="border-t border-slate-100 dark:border-premium-border/40 pt-4 space-y-2 text-xs">
                   <div className="flex justify-between text-slate-500 dark:text-premium-muted font-semibold">
                     <span>Subtotal</span>
-                    <span>{currency}{openOrder.subtotal ?? openOrder.totalAmount}</span>
+                    <span className="font-bold text-slate-800 dark:text-premium-text">{currency}{openOrder.subtotal ?? openOrder.totalAmount}</span>
                   </div>
                   {openOrder.taxes !== undefined && openOrder.taxes > 0 && (
                     <div className="flex justify-between text-slate-500 dark:text-premium-muted font-semibold">
                       <span>Taxes (CGST + SGST)</span>
-                      <span>{currency}{openOrder.taxes}</span>
+                      <span className="font-bold text-slate-800 dark:text-premium-text">{currency}{openOrder.taxes}</span>
                     </div>
                   )}
                   {openOrder.platformFee !== undefined && openOrder.platformFee > 0 && (
                     <div className="flex justify-between text-slate-500 dark:text-premium-muted font-semibold">
                       <span>Platform Fee</span>
-                      <span>{currency}{openOrder.platformFee}</span>
+                      <span className="font-bold text-slate-800 dark:text-premium-text">{currency}{openOrder.platformFee}</span>
                     </div>
                   )}
                   {openOrder.deliveryFee !== undefined && openOrder.deliveryFee > 0 && (
                     <div className="flex justify-between text-slate-500 dark:text-premium-muted font-semibold">
                       <span>Delivery Fee</span>
-                      <span>{currency}{openOrder.deliveryFee}</span>
+                      <span className="font-bold text-slate-800 dark:text-premium-text">{currency}{openOrder.deliveryFee}</span>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-slate-900 dark:text-premium-text text-sm pt-2.5 border-t border-slate-200 dark:border-premium-border">
-                    <span>Grand Total</span>
-                    <span className="text-base font-extrabold">{formatCurrency(openOrder.totalAmount, currency)}</span>
+                  <div className="flex justify-between items-center font-bold text-slate-900 dark:text-premium-text pt-3 border-t border-slate-100 dark:border-premium-border/40">
+                    <span className="text-xs uppercase tracking-wider">Grand Total</span>
+                    <span className="text-lg font-extrabold text-premium-primary">{formatCurrency(openOrder.totalAmount, currency)}</span>
                   </div>
                 </div>
 
@@ -808,7 +820,7 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
             )}
             {order.isParcel && (
               <Badge variant="amber" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider whitespace-nowrap shrink-0">
-                Parcel
+                Takeaway
               </Badge>
             )}
             {order.orderType === 'delivery' && order.assignedRiderId && (

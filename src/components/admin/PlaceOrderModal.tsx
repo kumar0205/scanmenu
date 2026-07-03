@@ -370,37 +370,37 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
       open={open}
       onClose={onClose}
       title="Place Manual Order"
-      className="max-w-5xl w-full max-h-[90vh] flex flex-col"
+      className="max-w-[96vw] w-full max-h-[96vh] flex flex-col"
       bodyClassName="flex-1 flex flex-col overflow-hidden p-0 min-h-0"
     >
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0" style={{ height: 'calc(90vh - 72px)' }}>
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0" style={{ height: 'calc(96vh - 72px)' }}>
         
         {/* Left Column: Menu Browsing */}
-        <div className={`flex-1 flex flex-col border-r border-[#2a2a2a] bg-[#0d0d0d] overflow-hidden ${
+        <div className={`flex-1 flex flex-col border-r border-slate-200 dark:border-premium-border bg-slate-50/50 dark:bg-premium-bg/20 overflow-hidden ${
           mobileTab === 'menu' ? 'flex' : 'hidden md:flex'
         }`}>
           
           {/* Search & Categories */}
-          <div className="p-4 space-y-3 bg-[#111111] border-b border-[#2a2a2a] shrink-0">
+          <div className="p-4 space-y-3.5 bg-white dark:bg-premium-sidebar border-b border-slate-200 dark:border-premium-border shrink-0">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a1a1aa]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-premium-muted" />
               <Input
                 type="text"
                 placeholder="Search menu items..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm focus:outline-none"
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-900 dark:text-premium-text text-sm focus:outline-none"
               />
             </div>
             
             {/* Category horizontal scrolling pills */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none select-none">
               <button
                 onClick={() => setActiveCategoryId('all')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition-all ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
                   activeCategoryId === 'all'
-                    ? 'bg-[#22c55e] border-[#22c55e] text-black font-bold'
-                    : 'bg-[#1a1a1a] border-[#2a2a2a] text-[#a1a1aa] hover:text-white'
+                    ? 'bg-premium-primary border-premium-primary text-white shadow-sm'
+                    : 'bg-slate-100 dark:bg-premium-bg border-slate-200 dark:border-premium-border text-slate-600 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text'
                 }`}
               >
                 All Categories
@@ -409,10 +409,10 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategoryId(cat.id)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition-all ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
                     activeCategoryId === cat.id
-                      ? 'bg-[#22c55e] border-[#22c55e] text-black font-bold'
-                      : 'bg-[#1a1a1a] border-[#2a2a2a] text-[#a1a1aa] hover:text-white'
+                      ? 'bg-premium-primary border-premium-primary text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-premium-bg border-slate-200 dark:border-premium-border text-slate-655 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text'
                   }`}
                 >
                   {cat.name}
@@ -422,18 +422,18 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
           </div>
 
           {/* Items Grid */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {menuLoading ? (
               <div className="flex flex-col items-center justify-center h-48 space-y-2">
-                <Loader2 className="w-8 h-8 text-[#22c55e] animate-spin" />
-                <span className="text-xs text-[#a1a1aa]">Loading menu items...</span>
+                <Loader2 className="w-8 h-8 text-premium-primary animate-spin" />
+                <span className="text-xs text-slate-400 dark:text-premium-muted">Loading menu items...</span>
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="text-center py-12 text-[#a1a1aa] text-sm">
+              <div className="text-center py-12 text-slate-400 dark:text-premium-muted text-sm">
                 No items found matching criteria.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {filteredItems.map(item => {
                   const categoryName = categories.find(c => c.id === item.categoryId)?.name ?? '';
                   const inCartQty = item.isCombo ? 0 : (cart.find(c => c.itemId === item.id)?.qty ?? 0);
@@ -441,58 +441,60 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                   return (
                     <div
                       key={item.id}
-                      className={`bg-[#111111] border rounded-lg p-3 flex flex-col justify-between transition-all ${
-                        inCartQty > 0 ? 'border-[#22c55e]' : 'border-[#2a2a2a] hover:border-[#3a3a3a]'
+                      className={`bg-white dark:bg-premium-card border rounded-2xl p-4 flex flex-col justify-between transition-all hover:shadow-md ${
+                        inCartQty > 0 
+                          ? 'border-premium-primary ring-1 ring-premium-primary bg-premium-primary/[0.02] dark:bg-premium-primary/[0.04]' 
+                          : 'border-slate-200 dark:border-premium-border hover:border-slate-300 dark:hover:border-premium-border/80'
                       }`}
                     >
-                      <div className="flex gap-2.5">
+                      <div className="flex gap-3">
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
                             alt={item.name}
-                            className="w-16 h-16 rounded-md object-cover border border-[#2a2a2a] shrink-0"
+                            className="w-16 h-16 rounded-xl object-cover border border-slate-100 dark:border-premium-border/50 shrink-0"
                           />
                         ) : (
-                          <div className="w-16 h-16 rounded-md bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center text-lg shrink-0 select-none">
+                          <div className="w-16 h-16 rounded-xl bg-slate-50 dark:bg-[#1a1a1a] border border-slate-200 dark:border-premium-border flex items-center justify-center text-xl shrink-0 select-none">
                             🍽️
                           </div>
                         )}
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${item.isVeg ? 'bg-[#22c55e]' : 'bg-[#ef4444]'}`} />
-                            <h4 className="text-sm font-semibold text-white truncate">{item.name}</h4>
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.isVeg ? 'bg-premium-success' : 'bg-premium-danger'}`} />
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-premium-text truncate">{item.name}</h4>
                           </div>
-                          <p className="text-[10px] text-[#52525b] mt-0.5 uppercase tracking-wider">{categoryName}</p>
-                          <p className="text-xs text-[#22c55e] font-semibold mt-1">
+                          <p className="text-[10px] text-slate-400 dark:text-premium-muted uppercase tracking-wider font-semibold">{categoryName}</p>
+                          <p className="text-xs text-premium-primary font-bold">
                             {restaurant?.currency ?? '₹'}{item.price}
                           </p>
                         </div>
                       </div>
 
                       {/* Add controls */}
-                      <div className="mt-3 pt-2 border-t border-[#2a2a2a] flex justify-end">
+                      <div className="mt-4 pt-2.5 border-t border-slate-100 dark:border-premium-border/20 flex justify-end">
                         {item.isCombo && item.comboPrices && item.comboPrices.length > 0 ? (
-                          <div className="w-full space-y-1.5">
-                            <span className="text-[10px] text-[#a1a1aa] font-bold block uppercase tracking-wider">Combo Offers</span>
+                          <div className="w-full space-y-2">
+                            <span className="text-[10px] text-slate-400 dark:text-premium-muted font-bold block uppercase tracking-wider">Combo Offers</span>
                             {item.comboPrices.map(cp => {
                               const comboId = `${item.id}-combo-${cp.persons}p`;
                               const comboQty = cart.find(c => c.itemId === comboId)?.qty ?? 0;
                               return (
-                                <div key={cp.persons} className="flex justify-between items-center text-xs bg-[#1a1a1a] p-1.5 rounded border border-[#2a2a2a]">
-                                  <span className="text-[#a1a1aa] font-medium">{cp.persons} Pax ({restaurant?.currency ?? '₹'}{cp.price})</span>
+                                <div key={cp.persons} className="flex justify-between items-center text-xs bg-slate-55/10 dark:bg-premium-bg/30 p-2 rounded-xl border border-slate-200 dark:border-premium-border">
+                                  <span className="text-slate-655 dark:text-premium-muted font-bold">{cp.persons} Pax ({restaurant?.currency ?? '₹'}{cp.price})</span>
                                   <div className="flex items-center gap-2">
                                     {comboQty > 0 ? (
                                       <>
                                         <button
                                           onClick={() => updateQty(item, -1, cp.persons)}
-                                          className="w-5 h-5 rounded bg-[#2a2a2a] hover:bg-[#ef4444] text-white flex items-center justify-center transition-colors"
+                                          className="w-5 h-5 rounded bg-slate-200 hover:bg-premium-danger hover:text-white dark:bg-premium-bg text-slate-700 dark:text-premium-text flex items-center justify-center transition-colors"
                                         >
                                           <Minus className="w-3 h-3" />
                                         </button>
-                                        <span className="text-white font-bold w-4 text-center">{comboQty}</span>
+                                        <span className="text-slate-900 dark:text-premium-text font-bold w-4 text-center">{comboQty}</span>
                                         <button
                                           onClick={() => updateQty(item, 1, cp.persons)}
-                                          className="w-5 h-5 rounded bg-[#2a2a2a] hover:bg-[#22c55e] hover:text-black text-white flex items-center justify-center transition-colors"
+                                          className="w-5 h-5 rounded bg-slate-200 hover:bg-premium-primary hover:text-white dark:bg-premium-bg text-slate-700 dark:text-premium-text flex items-center justify-center transition-colors"
                                         >
                                           <Plus className="w-3 h-3" />
                                         </button>
@@ -500,7 +502,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                                     ) : (
                                       <button
                                         onClick={() => updateQty(item, 1, cp.persons)}
-                                        className="px-2 py-0.5 rounded bg-transparent border border-[#22c55e] text-[#22c55e] hover:bg-[#22c55e] hover:text-black font-semibold text-[10px] transition-all"
+                                        className="px-2 py-0.5 rounded-lg bg-transparent border border-premium-primary text-premium-primary hover:bg-premium-primary hover:text-white font-bold text-[10px] transition-all"
                                       >
                                         + Add
                                       </button>
@@ -516,14 +518,14 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                               <div className="flex items-center gap-2.5">
                                 <button
                                   onClick={() => updateQty(item, -1)}
-                                  className="w-7 h-7 rounded-lg bg-[#2a2a2a] hover:bg-[#ef4444] text-white flex items-center justify-center transition-colors"
+                                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-premium-danger hover:text-white dark:bg-[#1a1a1a] text-slate-700 dark:text-premium-text flex items-center justify-center transition-colors"
                                 >
                                   <Minus className="w-3.5 h-3.5" />
                                 </button>
-                                <span className="text-white font-bold w-6 text-center text-sm">{inCartQty}</span>
+                                <span className="text-slate-900 dark:text-premium-text font-bold w-6 text-center text-sm">{inCartQty}</span>
                                 <button
                                   onClick={() => updateQty(item, 1)}
-                                  className="w-7 h-7 rounded-lg bg-[#2a2a2a] hover:bg-[#22c55e] hover:text-black text-white flex items-center justify-center transition-colors"
+                                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-premium-primary hover:text-white dark:bg-[#1a1a1a] text-slate-700 dark:text-premium-text flex items-center justify-center transition-colors"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                 </button>
@@ -531,9 +533,9 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                             ) : (
                               <button
                                 onClick={() => updateQty(item, 1)}
-                                className="px-3 py-1 rounded-lg border border-[#22c55e] text-[#22c55e] hover:bg-[#22c55e] hover:text-black font-bold text-xs transition-all flex items-center gap-1"
+                                className="px-3 py-1 rounded-lg border border-premium-primary text-premium-primary hover:bg-premium-primary hover:text-white font-bold text-xs transition-all flex items-center gap-1"
                               >
-                                <Plus className="w-3 h-3" /> Add Item
+                                <Plus className="w-3.5 h-3.5" /> Add Item
                               </button>
                             )}
                           </div>
@@ -548,10 +550,10 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
 
           {/* Mobile Bottom Checkout Button */}
           {cart.length > 0 && (
-            <div className="md:hidden p-3 bg-[#111111] border-t border-[#2a2a2a] shrink-0">
+            <div className="md:hidden p-3 bg-white dark:bg-premium-sidebar border-t border-slate-200 dark:border-premium-border shrink-0">
               <Button
                 onClick={() => setMobileTab('cart')}
-                className="w-full bg-[#22c55e] text-black hover:bg-[#1ea34d] font-bold text-xs uppercase tracking-wider py-2.5 flex items-center justify-center gap-1.5 border-none"
+                className="w-full bg-premium-primary text-white hover:bg-premium-primary/90 font-bold text-xs uppercase tracking-wider py-2.5 flex items-center justify-center gap-1.5 border-none"
               >
                 Proceed to Checkout ({cart.reduce((s, i) => s + i.qty, 0)} items)
               </Button>
@@ -560,16 +562,16 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
         </div>
 
         {/* Right Column: Checkout Info & Selected Items */}
-        <div className={`w-full md:w-96 flex flex-col bg-[#111111] overflow-hidden shrink-0 ${
+        <div className={`w-full md:w-96 flex flex-col bg-white dark:bg-premium-sidebar border-l border-slate-200 dark:border-premium-border overflow-hidden shrink-0 ${
           mobileTab === 'cart' ? 'flex' : 'hidden md:flex'
         }`}>
           
           {/* Mobile Back Button */}
-          <div className="md:hidden p-3 bg-[#111111] border-b border-[#2a2a2a] shrink-0">
+          <div className="md:hidden p-3 bg-white dark:bg-premium-sidebar border-b border-slate-200 dark:border-premium-border shrink-0">
             <button
               type="button"
               onClick={() => setMobileTab('menu')}
-              className="text-xs font-semibold text-[#a1a1aa] hover:text-white flex items-center gap-1 bg-transparent border-none"
+              className="text-xs font-semibold text-slate-500 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text flex items-center gap-1 bg-transparent border-none"
             >
               ← Back to Menu
             </button>
@@ -579,10 +581,10 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
           <div className="flex-1 overflow-y-auto">
             
             {/* Customer / Table Info */}
-            <div className="p-4 border-b border-[#2a2a2a] space-y-3.5">
+            <div className="p-5 border-b border-slate-100 dark:border-premium-border/40 space-y-4">
               <div>
-                <label className="text-xs font-semibold text-[#a1a1aa] block mb-1.5 uppercase tracking-wider">Order Type</label>
-                <div className="grid grid-cols-3 gap-1 bg-[#1a1a1a] p-1 rounded-lg border border-[#2a2a2a]">
+                <label className="text-xs font-bold text-slate-400 dark:text-premium-muted block mb-2 uppercase tracking-wider">Order Type</label>
+                <div className="grid grid-cols-3 gap-1 bg-slate-50 dark:bg-premium-bg p-1 rounded-xl border border-slate-200/60 dark:border-premium-border">
                   <button
                     type="button"
                     onClick={() => {
@@ -591,8 +593,8 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                         setSelectedTableType('dropdown');
                       }
                     }}
-                    className={`py-1.5 px-2 text-xs font-bold rounded transition-colors text-center ${
-                      orderType === 'dinein' ? 'bg-[#22c55e] text-black font-bold' : 'text-[#a1a1aa] hover:text-white'
+                    className={`py-1.5 px-2 text-xs font-bold rounded-lg transition-colors text-center ${
+                      orderType === 'dinein' ? 'bg-premium-primary text-white font-bold shadow-sm' : 'text-slate-500 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text'
                     }`}
                   >
                     Dine-In
@@ -603,11 +605,11 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       setOrderType('parcel');
                       setSelectedTableType('takeaway');
                     }}
-                    className={`py-1.5 px-2 text-xs font-bold rounded transition-colors text-center ${
-                      orderType === 'parcel' ? 'bg-[#22c55e] text-black font-bold' : 'text-[#a1a1aa] hover:text-white'
+                    className={`py-1.5 px-2 text-xs font-bold rounded-lg transition-colors text-center ${
+                      orderType === 'parcel' ? 'bg-premium-primary text-white font-bold shadow-sm' : 'text-slate-500 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text'
                     }`}
                   >
-                    Parcel
+                    Takeaway
                   </button>
                   <button
                     type="button"
@@ -615,8 +617,8 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       setOrderType('delivery');
                       setSelectedTableType('takeaway');
                     }}
-                    className={`py-1.5 px-2 text-xs font-bold rounded transition-colors text-center ${
-                      orderType === 'delivery' ? 'bg-[#22c55e] text-black font-bold' : 'text-[#a1a1aa] hover:text-white'
+                    className={`py-1.5 px-2 text-xs font-bold rounded-lg transition-colors text-center ${
+                      orderType === 'delivery' ? 'bg-premium-primary text-white font-bold shadow-sm' : 'text-slate-500 dark:text-premium-muted hover:text-slate-900 dark:hover:text-premium-text'
                     }`}
                   >
                     Delivery
@@ -626,27 +628,27 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
 
               {orderType === 'dinein' && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#a1a1aa] block mb-1.5 uppercase tracking-wider">Select Table No</label>
+                  <label className="text-xs font-bold text-slate-400 dark:text-premium-muted block mb-1.5 uppercase tracking-wider">Select Table No</label>
                   <select
                     value={selectedTableNumber}
                     onChange={e => setSelectedTableNumber(e.target.value)}
-                    className="w-full bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-[#22c55e]"
+                    className="w-full bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-900 dark:text-premium-text text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-premium-primary"
                   >
                     {tables.map(t => (
-                      <option key={t.id} value={t.number} className="bg-[#111111] text-white">
+                      <option key={t.id} value={t.number} className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">
                         Table {t.number}
                       </option>
                     ))}
                     {tables.length === 0 && (
-                      <option value="" disabled className="bg-[#111111] text-white">No Tables Configured</option>
+                      <option value="" disabled className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">No Tables Configured</option>
                     )}
                   </select>
                 </div>
               )}
 
               {orderType === 'delivery' && (
-                <div className="space-y-3.5 border-t border-[#2a2a2a] pt-3.5">
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider">Delivery Address Details</h4>
+                <div className="space-y-3.5 border-t border-slate-100 dark:border-premium-border/40 pt-3.5">
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-premium-text uppercase tracking-wider">Delivery Address Details</h4>
                   
                   <div className="grid grid-cols-2 gap-3">
                     <Input
@@ -655,7 +657,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       placeholder="Receiver's name"
                       value={deliveryName}
                       onChange={e => setDeliveryName(e.target.value)}
-                      className="py-1.5 text-white"
+                      className="py-1.5"
                     />
                     <Input
                       type="tel"
@@ -663,7 +665,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       placeholder="10-digit number"
                       value={deliveryPhone}
                       onChange={e => setDeliveryPhone(e.target.value.replace(/\D/g, ''))}
-                      className="py-1.5 text-white"
+                      className="py-1.5"
                     />
                   </div>
 
@@ -674,7 +676,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       placeholder="e.g. 4/12, Flat 101"
                       value={deliveryAddress}
                       onChange={e => setDeliveryAddress(e.target.value)}
-                      className="py-1.5 text-white"
+                      className="py-1.5"
                     />
                     <Input
                       type="text"
@@ -682,7 +684,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                       placeholder="e.g. Temple Street"
                       value={deliveryStreet}
                       onChange={e => setDeliveryStreet(e.target.value)}
-                      className="py-1.5 text-white"
+                      className="py-1.5"
                     />
                   </div>
 
@@ -692,20 +694,20 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                     placeholder="e.g. near Bus Stand"
                     value={deliveryLandmark}
                     onChange={e => setDeliveryLandmark(e.target.value)}
-                    className="py-1.5 text-white"
+                    className="py-1.5"
                   />
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[#a1a1aa] block mb-1.5 uppercase tracking-wider">Village / Town</label>
+                    <label className="text-xs font-bold text-slate-400 dark:text-premium-muted block mb-1.5 uppercase tracking-wider">Village / Town</label>
                     {restaurant?.settings?.delivery?.places && restaurant.settings.delivery.places.length > 0 ? (
                       <select
                         value={deliveryTown}
                         onChange={e => setDeliveryTown(e.target.value)}
-                        className="w-full bg-[#1a1a1a] border border-[#2a2a2a] text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-[#22c55e]"
+                        className="w-full bg-slate-55/10 dark:bg-premium-bg border border-slate-200 dark:border-premium-border text-slate-900 dark:text-premium-text text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-premium-primary"
                       >
-                        <option value="" className="bg-[#111111] text-white">Select Village/Town</option>
+                        <option value="" className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">Select Village/Town</option>
                         {restaurant.settings.delivery.places.map((p: any, idx: number) => (
-                          <option key={idx} value={p.place} className="bg-[#111111] text-white">
+                          <option key={idx} value={p.place} className="bg-white dark:bg-premium-sidebar text-slate-900 dark:text-premium-text">
                             {p.place} (+{restaurant?.currency || '₹'}{p.fee})
                           </option>
                         ))}
@@ -716,7 +718,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
                         placeholder="e.g. Town Name"
                         value={deliveryTown}
                         onChange={e => setDeliveryTown(e.target.value)}
-                        className="py-1.5 text-white"
+                        className="py-1.5"
                       />
                     )}
                   </div>
@@ -743,14 +745,14 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
             </div>
 
             {/* Cart Header */}
-            <div className="px-4 py-2 bg-[#171717] border-b border-[#2a2a2a] flex items-center justify-between">
-              <span className="text-xs font-bold text-[#a1a1aa] uppercase tracking-wider flex items-center gap-1.5">
-                <ShoppingBag className="w-3.5 h-3.5" /> Cart Items ({cart.length})
+            <div className="px-5 py-2.5 bg-slate-50 dark:bg-premium-bg/50 border-b border-slate-100 dark:border-premium-border/40 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-400 dark:text-premium-muted uppercase tracking-wider flex items-center gap-1.5">
+                <ShoppingBag className="w-3.5 h-3.5 text-premium-primary" /> Cart Items ({cart.length})
               </span>
               {cart.length > 0 && (
                 <button
                   onClick={() => setCart([])}
-                  className="text-[10px] text-[#ef4444] hover:underline flex items-center gap-0.5 font-semibold"
+                  className="text-[10px] text-premium-danger hover:underline flex items-center gap-0.5 font-bold"
                 >
                   Clear All
                 </button>
@@ -758,32 +760,32 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
             </div>
 
             {/* Cart List */}
-            <div className="px-4 py-2 space-y-2">
+            <div className="px-5 py-3 space-y-2">
               {cart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center text-center py-8 text-[#52525b]">
+                <div className="flex flex-col items-center justify-center text-center py-10 text-slate-400 dark:text-premium-muted">
                   <ShoppingBag className="w-8 h-8 mb-2 opacity-30" />
-                  <p className="text-xs">Cart is empty.</p>
+                  <p className="text-xs font-bold">Cart is empty.</p>
                   <p className="text-[10px] mt-1">Select items from the menu list.</p>
                 </div>
               ) : (
                 cart.map(item => (
-                  <div key={item.itemId} className="flex items-center gap-2 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg p-2 text-xs">
+                  <div key={item.itemId} className="flex items-center gap-2 bg-slate-50 dark:bg-premium-bg/40 border border-slate-100 dark:border-premium-border/40 rounded-xl p-2.5 text-xs">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.isVeg ? 'bg-[#22c55e]' : 'bg-[#ef4444]'}`} />
-                        <p className="text-white font-medium truncate leading-tight">{item.name}</p>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${item.isVeg ? 'bg-premium-success' : 'bg-premium-danger'}`} />
+                        <p className="text-slate-900 dark:text-premium-text font-bold truncate leading-tight">{item.name}</p>
                       </div>
-                      <p className="text-[#a1a1aa] font-semibold mt-0.5">
+                      <p className="text-slate-550 dark:text-premium-muted font-bold mt-0.5">
                         {item.qty} × {restaurant?.currency ?? '₹'}{item.price}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-white font-bold text-right shrink-0">
+                      <span className="text-slate-900 dark:text-premium-text font-bold text-right shrink-0">
                         {restaurant?.currency ?? '₹'}{item.price * item.qty}
                       </span>
                       <button
                         onClick={() => removeItem(item.itemId)}
-                        className="p-1 rounded text-[#52525b] hover:text-[#ef4444] hover:bg-[#251010] transition-colors"
+                        className="p-1 rounded-lg text-slate-400 hover:text-premium-danger hover:bg-premium-danger/5 transition-colors"
                         aria-label="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -797,53 +799,53 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
           </div>
 
           {/* Sticky Bottom Area (Overrides & Pricing) */}
-          <div className="border-t border-[#2a2a2a] bg-[#141414] shrink-0">
+          <div className="border-t border-slate-200 dark:border-premium-border bg-slate-50/50 dark:bg-premium-bg/25 shrink-0">
             
             {/* Quick Override Settings */}
-            <div className="p-4 border-b border-[#2a2a2a] space-y-2">
+            <div className="p-4 border-b border-slate-200/50 dark:border-premium-border/20 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <label htmlFor="auto-accept" className="text-[#a1a1aa] font-medium cursor-pointer">Auto-Accept (Kitchen queue)</label>
+                <label htmlFor="auto-accept" className="text-slate-655 dark:text-premium-muted font-bold cursor-pointer">Auto-Accept (Kitchen queue)</label>
                 <input
                   id="auto-accept"
                   type="checkbox"
                   checked={autoAccept}
                   onChange={e => setAutoAccept(e.target.checked)}
-                  className="w-4 h-4 text-[#22c55e] bg-[#1a1a1a] border-[#2a2a2a] rounded focus:ring-0 cursor-pointer accent-[#22c55e]"
+                  className="w-4 h-4 text-premium-primary border-slate-300 dark:border-premium-border rounded focus:ring-0 cursor-pointer accent-premium-primary"
                 />
               </div>
             </div>
 
             {/* Cart Pricing summary */}
-            <div className="p-4 space-y-1.5 text-xs text-[#a1a1aa]">
-              <div className="flex justify-between">
+            <div className="p-5 space-y-2 text-xs text-slate-500 dark:text-premium-muted">
+              <div className="flex justify-between font-semibold">
                 <span>Subtotal</span>
-                <span className="text-white font-medium">{restaurant?.currency ?? '₹'}{cartTotal}</span>
+                <span className="text-slate-900 dark:text-premium-text font-bold">{restaurant?.currency ?? '₹'}{cartTotal}</span>
               </div>
               {orderType === 'delivery' && (
-                <div className="flex justify-between text-[11px] text-[#71717a]">
+                <div className="flex justify-between font-semibold text-[11px]">
                   <span>Delivery Fee</span>
-                  <span>{restaurant?.currency ?? '₹'}{taxDetails.deliveryFee}</span>
+                  <span className="text-slate-900 dark:text-premium-text font-bold">{restaurant?.currency ?? '₹'}{taxDetails.deliveryFee}</span>
                 </div>
               )}
               {taxDetails.cgstEnabled && (
-                <div className="flex justify-between text-[11px] text-[#71717a]">
+                <div className="flex justify-between font-semibold text-[11px]">
                   <span>CGST ({taxDetails.cgstPercent}%)</span>
-                  <span>{restaurant?.currency ?? '₹'}{taxDetails.cgstAmount}</span>
+                  <span className="text-slate-900 dark:text-premium-text font-bold">{restaurant?.currency ?? '₹'}{taxDetails.cgstAmount}</span>
                 </div>
               )}
               {taxDetails.sgstEnabled && (
-                <div className="flex justify-between text-[11px] text-[#71717a]">
+                <div className="flex justify-between font-semibold text-[11px]">
                   <span>SGST ({taxDetails.sgstPercent}%)</span>
-                  <span>{restaurant?.currency ?? '₹'}{taxDetails.sgstAmount}</span>
+                  <span className="text-slate-900 dark:text-premium-text font-bold">{restaurant?.currency ?? '₹'}{taxDetails.sgstAmount}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-bold text-white border-t border-[#2a2a2a] pt-2 mt-1">
-                <span>Total Amount</span>
-                <span className="text-[#22c55e]">{restaurant?.currency ?? '₹'}{taxDetails.totalAmount}</span>
+              <div className="flex justify-between items-center text-sm font-bold text-slate-900 dark:text-premium-text border-t border-slate-200 dark:border-premium-border pt-3.5 mt-2">
+                <span className="uppercase tracking-wider text-xs">Total Amount</span>
+                <span className="text-lg font-extrabold text-premium-primary">{restaurant?.currency ?? '₹'}{taxDetails.totalAmount}</span>
               </div>
 
               <Button
-                className="w-full mt-4 bg-[#22c55e] text-black hover:bg-[#1ea34d] font-bold text-xs uppercase tracking-wider py-2.5 flex items-center justify-center gap-1.5 border-none"
+                className="w-full mt-4 bg-premium-primary text-white hover:bg-premium-primary/95 font-bold text-xs uppercase tracking-wider py-2.5 flex items-center justify-center gap-1.5 border-none shadow-md shadow-premium-primary/10"
                 onClick={handlePlaceOrder}
                 disabled={placing || cart.length === 0}
               >
