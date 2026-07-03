@@ -379,7 +379,7 @@ export default function KitchenKDS() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200 flex flex-col">
       {/* Header bar */}
-      <header className="bg-white dark:bg-[#111111] border-b border-slate-200 dark:border-[#222222] px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-30 shadow-sm">
+      <header className="bg-white dark:bg-[#111111] border-b border-slate-200 dark:border-[#222222] px-3 sm:px-6 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-[#22c55e]/15 border border-[#22c55e]/30 rounded-xl flex items-center justify-center text-[#22c55e]">
             <ChefHat className="w-6 h-6" />
@@ -420,7 +420,7 @@ export default function KitchenKDS() {
       </header>
 
       {/* Tabs */}
-      <div className="bg-slate-50/80 dark:bg-[#111111]/40 border-b border-slate-200 dark:border-[#222222] px-6 py-2 sticky top-[73px] z-20 backdrop-blur-md">
+      <div className="bg-slate-50/80 dark:bg-[#111111]/40 border-b border-slate-200 dark:border-[#222222] px-3 sm:px-6 py-2 sticky top-[56px] sm:top-[73px] z-20 backdrop-blur-md">
         <div className="flex flex-wrap gap-1">
           {tabs.map(tab => {
             const count = tab === 'updates' 
@@ -473,7 +473,7 @@ export default function KitchenKDS() {
         </div>
       </div>
       {/* Main Content Area */}
-      <main className="flex-1 p-6 overflow-y-auto">
+      <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto">
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 6 }).map((_, i) => (

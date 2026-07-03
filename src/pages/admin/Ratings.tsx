@@ -45,7 +45,7 @@ export default function Ratings() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.ratings')} />
-      <div className="p-6 space-y-5">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5">
         <div className="grid grid-cols-3 gap-4">
           {[
             { icon: Clock, label: t('orders.status.pending'), value: pending, color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },

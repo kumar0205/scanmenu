@@ -432,7 +432,7 @@ export default function Menu() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.menu')} />
-      <div className="p-6 space-y-6">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
         {/* Categories */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
           <div className="flex items-center justify-between mb-4">
@@ -504,12 +504,12 @@ export default function Menu() {
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-slate-950 dark:text-premium-text font-semibold">{t('dashboard.menuItems')} ({filtered.length})</h3>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => setBulkModal(true)}>
-                <Zap className="w-4 h-4 text-[#22c55e]" /> CSV Import
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={() => setBulkModal(true)} className="text-xs">
+                <Zap className="w-4 h-4 text-[#22c55e]" /> <span className="hidden sm:inline">CSV Import</span><span className="sm:hidden">Import</span>
               </Button>
-              <Button size="sm" onClick={openAddItem}>
-                <Plus className="w-4 h-4" /> {t('menu.addItem')}
+              <Button size="sm" onClick={openAddItem} className="text-xs">
+                <Plus className="w-4 h-4" /> <span className="hidden sm:inline">{t('menu.addItem')}</span><span className="sm:hidden">Add</span>
               </Button>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { Menu, QrCode } from 'lucide-react';
 import { AdminSidebar } from './AdminSidebar';
@@ -20,6 +20,13 @@ export function AdminLayout() {
     });
   };
 
+  // Listen for sidebar open events dispatched by AdminHeader's hamburger button
+  useEffect(() => {
+    const handler = () => setIsSidebarOpen(true);
+    window.addEventListener('admin-open-sidebar', handler);
+    return () => window.removeEventListener('admin-open-sidebar', handler);
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-premium-bg flex items-center justify-center">
@@ -38,21 +45,23 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-premium-bg flex flex-col lg:flex-row text-slate-900 dark:text-premium-text transition-colors duration-200">
-      {/* Mobile Header */}
-      <div className="lg:hidden flex items-center justify-between p-4 bg-white dark:bg-premium-sidebar border-b border-slate-200 dark:border-premium-border sticky top-0 z-30">
-        <button
-          onClick={() => setIsSidebarOpen(true)}
-          className="w-10 h-10 flex items-center justify-center text-slate-950 dark:text-premium-text bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border hover:bg-slate-100 dark:hover:bg-premium-hover transition"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-premium-primary rounded-lg flex items-center justify-center shrink-0 shadow-premium">
-            <QrCode className="w-5 h-5 text-white" />
+      {/* Mobile Header - hidden since all admin pages use their own AdminHeader */}
+      {false && (
+        <div className="lg:hidden flex items-center justify-between p-4 bg-white dark:bg-premium-sidebar border-b border-slate-200 dark:border-premium-border sticky top-0 z-40" id="admin-mobile-nav">
+          <button
+            onClick={() => setIsSidebarOpen(true)}
+            className="w-10 h-10 flex items-center justify-center text-slate-950 dark:text-premium-text bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border hover:bg-slate-100 dark:hover:bg-premium-hover transition rounded-lg"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-premium-primary rounded-lg flex items-center justify-center shrink-0 shadow-premium">
+              <QrCode className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-slate-950 dark:text-premium-text font-bold text-base">ScanMenu</span>
           </div>
-          <span className="text-slate-950 dark:text-premium-text font-bold text-base">ScanMenu</span>
         </div>
-      </div>
+      )}
 
       {/* Mobile Overlay */}
       {isSidebarOpen && (

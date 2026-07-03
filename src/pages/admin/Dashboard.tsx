@@ -121,15 +121,15 @@ export default function Dashboard() {
       className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-left text-slate-900 dark:text-premium-text transition-colors duration-200"
     >
       <AdminHeader title={t('header.title.dashboard')} />
-      <div className="p-8 space-y-8 max-w-[1600px] mx-auto">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between border-b border-slate-200 dark:border-premium-border pb-6">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-8 max-w-[1600px] mx-auto">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center justify-between border-b border-slate-200 dark:border-premium-border pb-5 sm:pb-6">
           <div>
-            <h2 className="text-slate-950 dark:text-premium-text text-[32px] font-bold tracking-tight leading-tight">
+            <h2 className="text-slate-950 dark:text-premium-text text-2xl sm:text-[32px] font-bold tracking-tight leading-tight">
               {getGreeting()}, {restaurant?.name ?? ''}!
             </h2>
             <p className="text-slate-500 dark:text-premium-muted text-sm mt-1">{t('dashboard.greeting')}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 select-none">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 select-none">
             <button
               onClick={copyLink}
               className="flex items-center gap-1.5 bg-white dark:bg-[#1E293B] border border-slate-300 dark:border-premium-border text-slate-700 dark:text-premium-text hover:bg-slate-50 dark:hover:bg-premium-hover text-sm px-4 py-2.5 rounded-xl transition duration-150 font-bold shadow-sm h-[40px]"

@@ -67,7 +67,7 @@ export default function Subscription() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.subscription')} />
-      <div className="p-6 space-y-6">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
         {/* Current plan banner */}
         <div className={`border rounded-xl p-4 flex items-center gap-3 ${currentPlan !== 'free' ? 'bg-[rgba(34,197,94,0.08)] border-[rgba(34,197,94,0.3)]' : 'bg-white dark:bg-premium-card border-slate-200 dark:border-premium-border shadow-sm dark:shadow-premium'}`}>
           <Crown className={`w-5 h-5 ${currentPlan !== 'free' ? 'text-[#22c55e]' : 'text-slate-400 dark:text-premium-muted'}`} />

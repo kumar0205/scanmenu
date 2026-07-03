@@ -271,32 +271,32 @@ export default function Riders() {
     >
       <AdminHeader title="nav.riders" />
 
-      <div className="p-8 space-y-8 max-w-[1600px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-8 max-w-[1600px] mx-auto">
         {/* Overview cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-6">
-          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-5 rounded-2xl shadow-sm dark:shadow-premium">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-6">
+          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium">
             <span className="text-[10px] text-slate-500 dark:text-premium-muted font-bold uppercase tracking-wider block">Total Riders</span>
-            <p className="text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{totalRidersCount}</p>
+            <p className="text-2xl sm:text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{totalRidersCount}</p>
           </div>
-          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-5 rounded-2xl shadow-sm dark:shadow-premium">
+          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium">
             <span className="text-[10px] text-slate-500 dark:text-premium-muted font-bold uppercase tracking-wider block">Active Orders</span>
-            <p className="text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{activeOrdersCount}</p>
+            <p className="text-2xl sm:text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{activeOrdersCount}</p>
           </div>
-          <div className="bg-white dark:bg-premium-card border border-premium-warning/35 p-5 rounded-2xl shadow-sm dark:shadow-premium bg-premium-warning/[0.04]">
+          <div className="bg-white dark:bg-premium-card border border-premium-warning/35 p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium bg-premium-warning/[0.04]">
             <span className="text-[10px] text-premium-warning font-bold uppercase tracking-wider block">Unsettled Cash</span>
-            <p className="text-[34px] font-extrabold text-premium-warning mt-1.5 leading-none">{formatCurrency(unsettledCashTotal, currency)}</p>
+            <p className="text-xl sm:text-[34px] font-extrabold text-premium-warning mt-1.5 leading-none">{formatCurrency(unsettledCashTotal, currency)}</p>
           </div>
-          <div className="bg-white dark:bg-premium-card border border-premium-primary/35 p-5 rounded-2xl shadow-sm dark:shadow-premium bg-premium-primary/[0.04]">
+          <div className="bg-white dark:bg-premium-card border border-premium-primary/35 p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium bg-premium-primary/[0.04]">
             <span className="text-[10px] text-premium-primary font-bold uppercase tracking-wider block">Unsettled UPI</span>
-            <p className="text-[34px] font-extrabold text-premium-primary mt-1.5 leading-none">{formatCurrency(unsettledUpiTotal, currency)}</p>
+            <p className="text-xl sm:text-[34px] font-extrabold text-premium-primary mt-1.5 leading-none">{formatCurrency(unsettledUpiTotal, currency)}</p>
           </div>
-          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-5 rounded-2xl shadow-sm dark:shadow-premium">
+          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium">
             <span className="text-[10px] text-slate-500 dark:text-premium-muted font-bold uppercase tracking-wider block">Cash Collected</span>
-            <p className="text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{formatCurrency(settledCashTotal, currency)}</p>
+            <p className="text-xl sm:text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{formatCurrency(settledCashTotal, currency)}</p>
           </div>
-          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-5 rounded-2xl shadow-sm dark:shadow-premium">
+          <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border p-3 sm:p-5 rounded-2xl shadow-sm dark:shadow-premium">
             <span className="text-[10px] text-slate-500 dark:text-premium-muted font-bold uppercase tracking-wider block">UPI Collected</span>
-            <p className="text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{formatCurrency(settledUpiTotal, currency)}</p>
+            <p className="text-xl sm:text-[34px] font-extrabold text-slate-950 dark:text-premium-text mt-1.5 leading-none">{formatCurrency(settledUpiTotal, currency)}</p>
           </div>
         </div>
 

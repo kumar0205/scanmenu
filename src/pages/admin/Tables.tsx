@@ -235,7 +235,7 @@ export default function Tables() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.tables')} />
-      <div className="p-6 space-y-6">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6">
         {/* Table Management */}
         <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl p-5 shadow-sm dark:shadow-premium">
           <div className="flex items-center justify-between mb-4">
@@ -281,7 +281,7 @@ export default function Tables() {
               {tables.map(table => (
                 <div key={table.id} className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 flex flex-col items-center gap-3">
                   <p className="text-slate-900 dark:text-premium-text font-semibold text-sm">{t('generic.table')} {table.number}</p>
-                  <div className="w-[180px] h-[180px] bg-slate-100 dark:bg-premium-card rounded-lg animate-pulse" />
+                  <div className="w-full aspect-square max-w-[180px] bg-slate-100 dark:bg-premium-card rounded-lg animate-pulse" />
                 </div>
               ))}
             </div>
@@ -291,16 +291,16 @@ export default function Tables() {
                 const qrSrc = qrImages[table.id];
                 const qrUrl = buildQrUrl(restaurant?.slug ?? '', table.number, getTableQrToken(table));
                 return (
-                  <div key={table.id} className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 flex flex-col items-center gap-3">
+                  <div key={table.id} className="bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-3 sm:p-4 flex flex-col items-center gap-2 sm:gap-3">
                     <p className="text-slate-900 dark:text-premium-text font-semibold text-sm">{t('generic.table')} {table.number}</p>
                     {qrSrc ? (
                       <img
                         src={qrSrc}
                         alt={`QR code for Table ${table.number}`}
-                        className="w-[180px] h-[180px] rounded-lg bg-white p-1"
+                        className="w-full max-w-[160px] sm:max-w-[180px] aspect-square rounded-lg bg-white p-1"
                       />
                     ) : (
-                      <div className="w-[180px] h-[180px] bg-slate-100 dark:bg-premium-card rounded-lg flex items-center justify-center text-slate-500 dark:text-premium-muted text-xs">
+                      <div className="w-full max-w-[160px] sm:max-w-[180px] aspect-square bg-slate-100 dark:bg-premium-card rounded-lg flex items-center justify-center text-slate-500 dark:text-premium-muted text-xs">
                         Failed to generate
                       </div>
                     )}

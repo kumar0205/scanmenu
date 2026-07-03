@@ -246,21 +246,22 @@ export default function Orders() {
       transition={{ duration: 0.35, ease: 'easeOut' }}
       className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-left text-slate-900 dark:text-premium-text transition-colors duration-200"
     >
-      <AdminHeader title={t('header.title.orders')}>
-        <div className="flex items-center gap-3">
+      <AdminHeader title={t('header.title.orders')} showStoreToggle={false} showProfile={false}>
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Button
-            size="md"
+            size="sm"
             onClick={() => setIsPlaceOrderOpen(true)}
-            className="shadow-premium"
+            className="shadow-premium text-xs sm:text-sm px-2 sm:px-4"
           >
-            + Place Order
+            <span className="hidden sm:inline">+ Place Order</span>
+            <span className="sm:hidden">+ Order</span>
           </Button>
           <Link
             to="/admin/requests"
-            className="flex items-center gap-2 h-[42px] px-4 rounded-xl text-xs font-bold bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border text-slate-500 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text hover:bg-slate-50 dark:hover:bg-premium-hover transition shadow-sm dark:shadow-none"
+            className="flex items-center gap-1.5 h-[34px] sm:h-[38px] px-2 sm:px-3 rounded-xl text-xs font-bold bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border text-slate-500 dark:text-premium-muted hover:text-slate-950 dark:hover:text-premium-text hover:bg-slate-50 dark:hover:bg-premium-hover transition shadow-sm dark:shadow-none"
           >
             <Bell className="w-4 h-4 text-premium-danger" />
-            <span>Requests</span>
+            <span className="hidden sm:inline">Requests</span>
             {pendingRequestsCount > 0 && (
               <span className="w-5 h-5 bg-premium-danger text-white text-[10px] rounded-full flex items-center justify-center font-bold">
                 {pendingRequestsCount}
@@ -270,7 +271,7 @@ export default function Orders() {
         </div>
       </AdminHeader>
 
-      <div className="p-8 space-y-8 max-w-[1600px] mx-auto">
+      <div className="p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6 lg:space-y-8 max-w-[1600px] mx-auto">
         {/* Filters */}
         <div className="flex flex-col xl:flex-row gap-4 items-start xl:items-center justify-between bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-4 shadow-sm dark:shadow-premium">
           <div className="flex flex-wrap gap-2 select-none">

@@ -536,7 +536,7 @@ export default function Settings() {
   return (
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title={t('header.title.settings')} />
-      <div className="p-6 space-y-5 max-w-2xl">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 max-w-2xl">
         {/* Restaurant Info */}
         <section className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 shadow-sm dark:shadow-premium">
           <h3 className="text-slate-950 dark:text-premium-text font-bold flex items-center gap-2 mb-4">

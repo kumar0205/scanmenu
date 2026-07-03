@@ -91,7 +91,7 @@ export default function Requests() {
         </Link>
       </AdminHeader>
       
-      <div className="p-6 space-y-6 max-w-5xl mx-auto">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-6 max-w-5xl mx-auto">
         {/* Toggle Filters */}
         <div className="flex gap-2 border-b border-slate-200 dark:border-premium-border/40 pb-4 items-center justify-between flex-wrap">
           <div className="flex gap-2">

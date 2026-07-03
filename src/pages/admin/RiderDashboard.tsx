@@ -110,7 +110,7 @@ export default function RiderDashboard() {
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title="Rider Dashboard" />
       
-      <div className="p-6 space-y-5">
+      <div className="p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5">
         {/* Navigation Tabs */}
         <div className="flex gap-2">
           <button

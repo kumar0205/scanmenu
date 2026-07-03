@@ -190,7 +190,7 @@ export default function Analytics() {
     <div className="bg-[#F8FAFC] dark:bg-premium-bg min-h-screen text-slate-900 dark:text-premium-text transition-colors duration-200">
       <AdminHeader title="Restaurant Analytics" />
       
-      <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto pb-16">
+      <div className="p-3 sm:p-4 sm:p-6 space-y-6 max-w-7xl mx-auto pb-16">
         
         {/* Toggle navigation and Date Controllers */}
         <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl p-4 shadow-sm dark:shadow-premium">

@@ -1,5 +1,5 @@
 import { ReactNode, useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Bell, RefreshCw, Sun, Moon, Calendar, LogOut } from 'lucide-react';
+import { Search, Bell, RefreshCw, Sun, Moon, Calendar, LogOut, Menu } from 'lucide-react';
 import { useAuthContext } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -11,9 +11,11 @@ interface AdminHeaderProps {
   title: string;
   children?: ReactNode;
   showDatePicker?: boolean;
+  showStoreToggle?: boolean;
+  showProfile?: boolean;
 }
 
-export function AdminHeader({ title, children, showDatePicker = true }: AdminHeaderProps) {
+export function AdminHeader({ title, children, showDatePicker = true, showStoreToggle = true, showProfile = true }: AdminHeaderProps) {
   const { restaurant, user, globalStartDate, globalEndDate, setGlobalDateRange } = useAuthContext();
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -151,26 +153,34 @@ export function AdminHeader({ title, children, showDatePicker = true }: AdminHea
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-slate-200 dark:border-premium-border flex items-center justify-between px-8 bg-white/95 dark:bg-premium-sidebar/90 backdrop-blur-md select-none transition-colors duration-200">
+    <header className="sticky top-0 z-30 min-h-[56px] border-b border-slate-200 dark:border-premium-border flex items-center justify-between px-3 sm:px-6 lg:px-8 bg-white/95 dark:bg-premium-sidebar/90 backdrop-blur-md select-none transition-colors duration-200 gap-2">
       {/* Left section: Breadcrumbs & Date Selector */}
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-premium-muted whitespace-nowrap">
-          <span>Admin</span>
-          <span>/</span>
-          <span className="text-slate-950 dark:text-premium-text font-bold">{title}</span>
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        {/* Mobile hamburger */}
+        <button
+          className="lg:hidden w-9 h-9 flex items-center justify-center text-slate-700 dark:text-premium-text bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-lg hover:bg-slate-100 dark:hover:bg-premium-hover transition shrink-0 mr-1"
+          onClick={() => window.dispatchEvent(new CustomEvent('admin-open-sidebar'))}
+          aria-label="Open sidebar"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+        <div className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-premium-muted whitespace-nowrap min-w-0">
+          <span className="hidden sm:inline">Admin</span>
+          <span className="hidden sm:inline">/</span>
+          <span className="text-slate-950 dark:text-premium-text font-bold truncate">{title}</span>
         </div>
         {showDatePicker && (
-          <div className="relative ml-3 border-l border-slate-200 dark:border-premium-border pl-3 select-none shrink-0" ref={popoverRef}>
+          <div className="relative ml-1 sm:ml-3 border-l border-slate-200 dark:border-premium-border pl-1 sm:pl-3 select-none shrink-0" ref={popoverRef}>
             <button
               onClick={() => setIsPopoverOpen(!isPopoverOpen)}
-              className="flex items-center gap-2 bg-slate-55/10 hover:bg-slate-100 dark:bg-premium-bg dark:hover:bg-premium-hover border border-slate-200 dark:border-premium-border px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-premium-text transition shadow-sm shrink-0 whitespace-nowrap"
+              className="flex items-center gap-1.5 bg-slate-55/10 hover:bg-slate-100 dark:bg-premium-bg dark:hover:bg-premium-hover border border-slate-200 dark:border-premium-border px-2 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-premium-text transition shadow-sm shrink-0 whitespace-nowrap max-w-[130px] sm:max-w-none"
             >
               <Calendar className="w-3.5 h-3.5 text-premium-primary shrink-0" />
-              <span className="whitespace-nowrap">{formattedDateRange}</span>
+              <span className="whitespace-nowrap truncate">{formattedDateRange}</span>
             </button>
 
             {isPopoverOpen && (
-              <div className="absolute left-0 mt-2 w-[290px] bg-white dark:bg-premium-sidebar border border-slate-200 dark:border-premium-border rounded-2xl p-4 shadow-xl z-50 text-left space-y-4 transition-all duration-150 transform origin-top-left">
+              <div className="absolute left-0 mt-2 w-[min(290px,calc(100vw-2rem))] bg-white dark:bg-premium-sidebar border border-slate-200 dark:border-premium-border rounded-2xl p-4 shadow-xl z-50 text-left space-y-4 transition-all duration-150 transform origin-top-left">
                 {/* Popover Header/Mode selector */}
                 <div className="flex bg-slate-100 dark:bg-premium-bg p-1 rounded-xl">
                   <button
@@ -272,23 +282,23 @@ export function AdminHeader({ title, children, showDatePicker = true }: AdminHea
 
 
       {/* Right section: Actions, Switcher, Profile */}
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* Children Actions (e.g. + Place Order) */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {children}
         </div>
 
         {/* Restaurant Switcher & Status Toggle */}
-        {restaurant && (
-          <div className="flex items-center gap-3 px-3 py-1.5 bg-slate-50 dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl shrink-0">
-            <div className="flex items-center gap-2">
+        {showStoreToggle && restaurant && (
+          <div className="flex items-center gap-1.5 sm:gap-3 px-2 sm:px-3 py-1.5 bg-slate-50 dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-xl shrink-0">
+            <div className="hidden sm:flex items-center gap-2">
               <span className="text-sm leading-none">🏪</span>
               <span className="hidden md:inline truncate max-w-[100px] text-xs font-bold text-slate-800 dark:text-premium-text">
                 {restaurant.name}
               </span>
             </div>
             
-            <div className="flex items-center gap-2 border-l border-slate-200 dark:border-premium-border pl-2.5 shrink-0 select-none">
+            <div className="flex items-center gap-1.5 sm:gap-2 sm:border-l sm:border-slate-200 sm:dark:border-premium-border sm:pl-2.5 shrink-0 select-none">
               <span className={`w-2 h-2 rounded-full shrink-0 ${isStoreOpen ? 'bg-premium-success animate-pulse' : 'bg-premium-danger'}`} />
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-550 dark:text-premium-muted hidden sm:inline whitespace-nowrap">
                 {isStoreOpen ? 'Open' : 'Closed'}
@@ -311,7 +321,7 @@ export function AdminHeader({ title, children, showDatePicker = true }: AdminHea
         )}
 
         {/* Profile Card & Popover Dropdown */}
-        <div className="relative" ref={profileRef}>
+        {showProfile && <div className="relative" ref={profileRef}>
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
             className="w-8 h-8 rounded-full bg-premium-primary/10 border border-premium-primary/30 flex items-center justify-center text-xs font-bold text-premium-primary select-none hover:border-premium-primary transition focus:outline-none"
@@ -386,7 +396,7 @@ export function AdminHeader({ title, children, showDatePicker = true }: AdminHea
               </div>
             </div>
           )}
-        </div>
+        </div>}
       </div>
     </header>
   );
