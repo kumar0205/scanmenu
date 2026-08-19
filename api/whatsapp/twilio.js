@@ -5,17 +5,20 @@
  * processes them through the ScanMenu conversation engine,
  * and replies via the Twilio REST API.
  *
+ * IMPORTANT: In Vercel serverless, the function is terminated as soon as
+ * res.send() is called. Therefore ALL processing must happen BEFORE the
+ * response is sent. Twilio gives 15 seconds — our processing takes 1–3s.
+ *
  * Architecture:
  *   Twilio WhatsApp Sandbox
  *     ↓ POST (application/x-www-form-urlencoded)
  *   This function
- *     ↓ normalise phone + resolve restaurant
- *   Firestore (Firebase Admin SDK — server-side only)
- *     ↓ load/save session + menu + orders
- *   ScanMenu conversation engine (api/_lib/conversation.js)
- *     ↓ Meta-shaped message object
- *   Twilio adapter (api/_lib/twilio.js) → plain text
- *     ↓ Twilio REST API
+ *     ↓ normalise phone + resolve restaurant (Firestore)
+ *     ↓ load session (Firestore)
+ *     ↓ ScanMenu conversation engine
+ *     ↓ convert Meta message → plain text
+ *     ↓ send via Twilio REST API
+ *     ↓ return empty TwiML 200 to Twilio
  *   Customer WhatsApp
  *
  * Security:
@@ -38,12 +41,6 @@ export default async function handler(req, res) {
     return res.status(405).send('Method Not Allowed');
   }
 
-  // ── Respond immediately with empty TwiML ───────────────────────────────────
-  // Twilio expects a response within 15 seconds. We reply instantly and then
-  // send the real message asynchronously via the REST API.
-  res.setHeader('Content-Type', 'text/xml');
-  res.status(200).send(emptyTwiML());
-
   // ── Parse Twilio webhook fields ────────────────────────────────────────────
   const body       = req.body ?? {};
   const rawFrom    = body.From  ?? '';  // "whatsapp:+919876543210"
@@ -53,55 +50,55 @@ export default async function handler(req, res) {
 
   if (!rawFrom || !rawTo) {
     logError('twilio.handler', new Error('Missing From or To in Twilio webhook'));
-    return;
+    res.setHeader('Content-Type', 'text/xml');
+    return res.status(200).send(emptyTwiML());
   }
 
-  const customerPhone  = normalisePhone(rawFrom);   // "+919876543210"
-  const twilioNumber   = normaliseTo(rawTo);         // "+14155238886"
+  const customerPhone = normalisePhone(rawFrom);  // "+919876543210"
+  const twilioNumber  = normaliseTo(rawTo);        // "+14155238886"
 
   log('incoming', {
     provider: 'twilio',
     from:     customerPhone,
     to:       twilioNumber,
     sid:      messageSid,
-    body:     msgBody.slice(0, 120), // never log more than needed
+    body:     msgBody.slice(0, 120),
   });
 
+  // ── Process everything BEFORE responding ───────────────────────────────────
+  // Vercel terminates the function immediately after res.send().
+  // All Firestore + Twilio API calls must complete first.
+  // Twilio's 15-second timeout gives us plenty of room (typical: 1–3s).
   try {
-    // ── Resolve restaurant from Twilio number ────────────────────────────────
+    // ── Resolve restaurant from Twilio number ──────────────────────────────
     const routing = await getRoutingByNumber(twilioNumber);
     if (!routing || !routing.active) {
       log('info', {
-        context: 'twilio.routing',
+        context:     'twilio.routing',
         twilioNumber,
-        message:  'No active restaurant mapping found. Add a document to whatsappNumbers/' + twilioNumber,
+        message:     'No active restaurant mapping — add document to whatsappNumbers/' + twilioNumber,
       });
-      // Respond gracefully to customer
-      await sendTwilioMessage(customerPhone, '⚠️ This WhatsApp number is not linked to a restaurant yet. Please contact support.');
-      return;
+      await sendTwilioMessage(customerPhone, '⚠️ This WhatsApp number is not linked to a restaurant yet.');
+      res.setHeader('Content-Type', 'text/xml');
+      return res.status(200).send(emptyTwiML());
     }
 
     const restaurantId = routing.restaurantId;
     log('info', { context: 'twilio.routing', twilioNumber, restaurantId, businessName: routing.businessName });
 
-    // ── Map numbered reply back to button ID (if applicable) ────────────────
-    // We track lastMsg in session so the user can reply "1", "2", "3" instead of button IDs.
-    // For now, pass the raw text; resolveInput will handle it.
-    // (lastMsg tracking is a Phase 2 enhancement — for the sandbox test the
-    //  conversation engine accepts typed keyword inputs like "action_menu" or
-    //  recognises hi/menu/hello globally.)
+    // ── Resolve numbered reply → button ID ────────────────────────────────
     const { input, inputType } = resolveInput(msgBody, null);
 
-    // ── Run the conversation engine ──────────────────────────────────────────
+    // ── Run conversation engine ────────────────────────────────────────────
     const replyMsg = await handleMessage({
-      phone:        customerPhone,
+      phone:       customerPhone,
       restaurantId,
       input,
       inputType,
-      profileName:  null, // Twilio sandbox doesn't provide profile names
+      profileName: null,
     });
 
-    // ── Convert Meta message → plain text for Twilio ─────────────────────────
+    // ── Convert Meta message → plain text for Twilio ──────────────────────
     const replyText = messageToText(replyMsg);
 
     log('outgoing', {
@@ -111,14 +108,17 @@ export default async function handler(req, res) {
       textLen:    replyText.length,
     });
 
-    // ── Send via Twilio REST API ───────────────────────────────────────────────
+    // ── Send reply via Twilio REST API ────────────────────────────────────
     await sendTwilioMessage(customerPhone, replyText);
 
   } catch (err) {
     logError('twilio.handler', err);
-    // Try to send a safe fallback message (best-effort)
     try {
       await sendTwilioMessage(customerPhone, '⚠️ Something went wrong. Please try again shortly.');
     } catch (_) { /* ignore secondary error */ }
   }
+
+  // ── Respond to Twilio AFTER all processing is done ────────────────────────
+  res.setHeader('Content-Type', 'text/xml');
+  res.status(200).send(emptyTwiML());
 }
