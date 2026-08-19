@@ -346,16 +346,37 @@ function contactMsg(restaurant) {
 // ── Main entry point ──────────────────────────────────────────────────────────
 
 /**
- * Process one incoming WhatsApp message and return the reply message object.
- * @param {object} params
- * @param {string} params.phone        - customer E.164 phone
- * @param {string} params.restaurantId - resolved restaurant ID
- * @param {string} params.input        - button ID or text body
- * @param {string} params.inputType    - 'text' | 'button_reply' | 'list_reply'
- * @param {string|null} params.profileName - customer name from WhatsApp profile
- * @returns {Promise<object>} Meta-shaped message object
+ * Public entry point.
+ * 1. Resolves numbered text replies ("1", "2", "3") → button/list IDs
+ *    using the last message stored in the session.
+ * 2. Delegates to _processMessage for the full conversation logic.
+ * 3. Stores the reply message as lastMsg in the session so the next
+ *    numbered reply can be resolved correctly.
  */
-export async function handleMessage({ phone, restaurantId, input, inputType, profileName }) {
+export async function handleMessage({ phone, restaurantId, input: rawInput, inputType: rawInputType, profileName }) {
+  // Load session early to get lastMsg for number resolution
+  // (handleMessage / loadSession will load again — acceptable for sandbox testing)
+  let lastMsg = null;
+  try {
+    const { session: earlySession } = await loadSession(phone, restaurantId);
+    lastMsg = earlySession.lastMsg ?? null;
+  } catch (_) { /* non-critical — fall back to raw input */ }
+
+  // Map "1", "2", "3" → button/list IDs based on last message sent
+  const { input, inputType } = resolveNumberedInput(rawInput, rawInputType, lastMsg);
+
+  // Run the conversation engine
+  const replyMsg = await _processMessage({ phone, restaurantId, input, inputType, profileName });
+
+  // Store replyMsg in session so next turn can resolve numbered replies
+  try {
+    await updateSession(phone, restaurantId, { lastMsg: replyMsg });
+  } catch (_) { /* non-critical */ }
+
+  return replyMsg;
+}
+
+async function _processMessage({ phone, restaurantId, input, inputType, profileName }) {
   const restaurant = await getRestaurant(restaurantId);
   if (!restaurant) throw new Error(`Restaurant ${restaurantId} not found`);
 
@@ -548,6 +569,50 @@ export async function handleMessage({ phone, restaurantId, input, inputType, pro
   // ── Fallback ───────────────────────────────────────────────────────────────
   await updateSession(phone, restaurantId, { currentStep: ConversationStep.WELCOME });
   return welcomeMsg(restaurant);
+}
+
+// ── Number → button ID resolution ───────────────────────────────────────────
+
+/**
+ * Map a plain-text number ("1", "2", "3") back to a button or list-row ID
+ * using the IDs from the last message the bot sent.
+ * Non-numeric input is passed through unchanged.
+ */
+function resolveNumberedInput(rawInput, rawInputType, lastMsg) {
+  const trimmed = (rawInput ?? '').trim();
+
+  // Already a structured reply — pass through
+  if (rawInputType === 'button_reply' || rawInputType === 'list_reply') {
+    return { input: trimmed, inputType: rawInputType };
+  }
+
+  // If lastMsg has interactive options, try mapping the number
+  if (lastMsg?.type === 'interactive') {
+    const n = parseInt(trimmed, 10);
+    if (!isNaN(n) && n > 0) {
+      const ids = extractMsgIds(lastMsg);
+      if (ids[n - 1]) {
+        const resolvedType = lastMsg.interactive?.type === 'button' ? 'button_reply' : 'list_reply';
+        return { input: ids[n - 1], inputType: resolvedType };
+      }
+    }
+  }
+
+  return { input: trimmed, inputType: 'text' };
+}
+
+/** Extract all button/list-row IDs from a Meta-shaped interactive message. */
+function extractMsgIds(msg) {
+  const interactive = msg?.interactive;
+  if (!interactive) return [];
+  if (interactive.type === 'button') {
+    return (interactive.action?.buttons ?? []).map(b => b.reply?.id ?? '');
+  }
+  if (interactive.type === 'list') {
+    return (interactive.action?.sections ?? [])
+      .flatMap(s => (s.rows ?? []).map(r => r.id ?? ''));
+  }
+  return [];
 }
 
 // ── Order placement ────────────────────────────────────────────────────────────
