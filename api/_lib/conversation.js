@@ -503,10 +503,14 @@ async function _processMessage({ phone, restaurantId, input, inputType, profileN
       const places = restaurant.settings?.delivery?.places ?? restaurant.deliveryPlaces ?? [];
       const place  = places[index];
       if (place) {
+        // Guard: place.name may be undefined if the Firestore zone doc uses a
+        // different field. Fallback to 'Zone N' so we never write undefined.
+        const placeName = place.name ?? place.zoneName ?? place.area ?? `Zone ${index + 1}`;
+        const fee       = Number(place.fee ?? place.deliveryFee ?? place.charge ?? 0);
         await updateSession(phone, restaurantId, {
           currentStep:   ConversationStep.ADDRESS,
-          selectedPlace: place.name,
-          deliveryFee:   place.fee ?? place.deliveryFee ?? 0,
+          selectedPlace: placeName,
+          deliveryFee:   fee,
         });
         return addressMsg();
       }
