@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getRestaurantDetails, acceptDeliveryOrder } from '../firebase/riderDb';
 import type { Order } from '../../types';
 import { formatTimeAgo, formatCurrency } from '../../utils/formatters';
-import { MapPin, ShoppingBag, Clock, Loader2 } from 'lucide-react';
+import { MapPin, Store, Clock, Loader2, ArrowRight, Utensils } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface OrderCardProps {
@@ -26,10 +26,8 @@ export function OrderCard({ order, riderUid, onAccepted, currency }: OrderCardPr
       .catch(err => console.error('Error fetching restaurant details:', err));
   }, [restaurantId]);
 
-  const itemsCount = order.items.reduce((sum, item) => sum + item.qty, 0);
+  const itemsCount = order.items?.reduce((sum, item) => sum + item.qty, 0) || 0;
   const deliveryFee = order.deliveryFee || 0;
-  
-  // Ready time
   const readyTime = order.timeline?.readyAt || order.createdAt;
 
   async function handleAccept() {
@@ -48,85 +46,111 @@ export function OrderCard({ order, riderUid, onAccepted, currency }: OrderCardPr
   }
 
   return (
-    <div className="bg-premium-card border border-premium-border rounded-[16px] p-5 flex flex-col gap-4 text-left hover:border-premium-primary/30 transition duration-200 shadow-premium">
-      {/* Restaurant Header */}
-      <div className="flex items-center gap-3.5 border-b border-premium-border/40 pb-3.5">
-        {restaurant?.logoUrl ? (
-          <img
-            src={restaurant.logoUrl}
-            alt={restaurant.name}
-            className="w-11 h-11 rounded-xl object-cover border border-premium-border shrink-0"
-          />
-        ) : (
-          <div className="w-11 h-11 rounded-xl bg-premium-bg border border-premium-border flex items-center justify-center shrink-0">
-            <ShoppingBag className="w-5 h-5 text-premium-muted" />
+    <div className="bg-slate-900/90 border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4.5 flex flex-col gap-3.5 text-left transition duration-200 shadow-lg shadow-black/20 select-none">
+      {/* Header: Order ID + Payout Badge */}
+      <div className="flex justify-between items-start">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-mono font-bold">
+              #{order.dailyOrderId || order.id.slice(0, 6)}
+            </span>
+            <span className="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+              <Clock className="w-3 h-3 text-emerald-400" />
+              <span>Ready {formatTimeAgo(readyTime)}</span>
+            </span>
           </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold text-premium-primary uppercase tracking-wider">Restaurant</p>
-          <h4 className="text-premium-text font-extrabold text-sm truncate leading-tight mt-0.5">
-            {restaurant?.name || 'Loading restaurant...'}
-          </h4>
         </div>
-        <div className="text-right">
-          <span className="text-[10px] text-premium-muted block uppercase font-bold tracking-wider">Amount</span>
-          <span className="text-sm font-extrabold text-premium-text font-mono">
-            {formatCurrency(order.totalAmount, currency)}
+
+        {/* Earning Payout Pill */}
+        <div className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-extrabold text-xs flex items-center gap-1 font-mono">
+          <span>+{formatCurrency(deliveryFee, currency)}</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80">Payout</span>
+        </div>
+      </div>
+
+      {/* Visual Route (Pickup -> Drop-off) */}
+      <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3.5 space-y-3 relative">
+        {/* Route Line */}
+        <div className="absolute left-[23px] top-[26px] bottom-[26px] w-0.5 border-l border-dashed border-slate-700 pointer-events-none" />
+
+        {/* 1. Pickup (Restaurant) */}
+        <div className="flex items-start gap-3 relative z-10">
+          <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+            <Store className="w-3 h-3" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                Pickup Restaurant
+              </span>
+              <span className="text-[11px] text-slate-400 font-mono">
+                Bill: {formatCurrency(order.totalAmount, currency)}
+              </span>
+            </div>
+            <h4 className="text-slate-100 font-bold text-sm truncate leading-tight mt-0.5">
+              {restaurant?.name || 'Loading restaurant...'}
+            </h4>
+            <p className="text-[11px] text-slate-400 truncate mt-0.5">
+              {restaurant?.address || 'Pickup location'}
+            </p>
+          </div>
+        </div>
+
+        {/* 2. Drop-off (Customer) */}
+        <div className="flex items-start gap-3 relative z-10">
+          <div className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+            <MapPin className="w-3 h-3" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">
+              Deliver To
+            </span>
+            <h4 className="text-slate-100 font-bold text-sm truncate leading-tight mt-0.5">
+              {order.address?.name || order.customerName}
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
+              {order.address ? `${order.address.address}, ${order.address.street || ''} (${order.address.town})` : 'Delivery address'}
+            </p>
+            {order.address?.landmark && (
+              <p className="text-[10px] text-amber-400/90 italic mt-0.5">
+                Near: {order.address.landmark}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Items Preview */}
+      <div className="flex items-center justify-between text-xs px-1 text-slate-400">
+        <div className="flex items-center gap-1.5 font-medium truncate max-w-[240px]">
+          <Utensils className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span className="truncate">
+            {order.items?.map(i => `${i.qty}x ${i.name}`).join(', ') || `${itemsCount} Items`}
           </span>
         </div>
+        <span className="text-slate-400 font-semibold shrink-0">
+          {itemsCount} items
+        </span>
       </div>
 
-      {/* Customer Info */}
-      {order.address && (
-        <div className="space-y-2 text-xs text-premium-muted bg-premium-bg border border-premium-border/40 p-3.5 rounded-xl">
-          <div className="flex items-center gap-1.5 font-bold text-premium-text mb-1">
-            <MapPin className="w-3.5 h-3.5 text-premium-primary" />
-            <span>Customer Address</span>
-          </div>
-          <p className="font-extrabold text-premium-text">{order.address.name}</p>
-          <p className="leading-relaxed mt-0.5 font-medium">{order.address.address}, {order.address.street}</p>
-          <p className="mt-0.5 font-medium">{order.address.town}</p>
-          {order.address.landmark && (
-            <p className="text-[10px] text-premium-warning font-semibold italic mt-1">Landmark: {order.address.landmark}</p>
-          )}
-        </div>
-      )}
-
-      {/* Grid of stats */}
-      <div className="grid grid-cols-3 gap-2.5 text-center bg-premium-bg border border-premium-border/40 p-3 rounded-xl">
-        <div>
-          <span className="text-[9px] text-premium-muted uppercase font-bold tracking-wider block">Items</span>
-          <span className="text-xs font-extrabold text-premium-text">{itemsCount} Items</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-premium-muted uppercase font-bold tracking-wider block">Delivery Fee</span>
-          <span className="text-xs font-extrabold text-premium-text font-mono">{formatCurrency(deliveryFee, currency)}</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-premium-muted uppercase font-bold tracking-wider block">Earnings</span>
-          <span className="text-xs font-extrabold text-premium-success font-mono">{formatCurrency(deliveryFee, currency)}</span>
-        </div>
-      </div>
-
-      {/* Footer and Accept button */}
-      <div className="flex justify-between items-center mt-1 select-none">
-        <div className="flex items-center gap-1.5 text-xs text-premium-muted font-semibold">
-          <Clock className="w-3.5 h-3.5 text-premium-primary" />
-          <span>Ready {formatTimeAgo(readyTime)}</span>
-        </div>
-
-        <button
-          onClick={handleAccept}
-          disabled={accepting}
-          className="bg-premium-success hover:bg-green-600 disabled:opacity-50 text-premium-bg font-extrabold text-xs px-5 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow-premium active:scale-95 touch-manipulation min-h-[40px]"
-        >
-          {accepting ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            'Accept Delivery'
-          )}
-        </button>
-      </div>
+      {/* Accept CTA Button */}
+      <button
+        onClick={handleAccept}
+        disabled={accepting}
+        className="w-full bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 disabled:opacity-50 text-slate-950 font-extrabold text-xs py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-md shadow-emerald-950/20 min-h-[44px]"
+      >
+        {accepting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin text-slate-950" />
+            <span>Accepting Task...</span>
+          </>
+        ) : (
+          <>
+            <span>Accept Delivery</span>
+            <ArrowRight className="w-4 h-4" />
+          </>
+        )}
+      </button>
     </div>
   );
 }

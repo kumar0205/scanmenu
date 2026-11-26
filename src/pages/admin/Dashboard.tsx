@@ -274,14 +274,18 @@ export default function Dashboard() {
           <div className="space-y-6">
             <div className="bg-white dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-[16px] p-6 space-y-4 shadow-sm dark:shadow-premium">
               <h3 className="text-slate-900 dark:text-premium-text text-[16px] font-bold">Order Channels</h3>
-              <div className="flex gap-4">
-                <div className="flex-1 bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
+              <div className="flex gap-3 flex-wrap">
+                <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
                   <span className="text-2xl font-extrabold text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.dineInCount}</span>
                   <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🍽️ Dine-In</p>
                 </div>
-                <div className="flex-1 bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
+                <div className="flex-1 min-w-[80px] bg-slate-50 dark:bg-premium-bg border border-slate-200 dark:border-premium-border rounded-xl p-4 text-center">
                   <span className="text-2xl font-extrabold text-slate-900 dark:text-premium-text">{metricsLoading ? '--' : metrics.deliveryCount}</span>
                   <p className="text-[10px] text-slate-500 dark:text-premium-muted uppercase font-bold mt-1.5 tracking-wider">🚴 Delivery</p>
+                </div>
+                <div className="flex-1 min-w-[80px] bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl p-4 text-center">
+                  <span className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">{metricsLoading ? '--' : metrics.whatsappCount}</span>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-500 uppercase font-bold mt-1.5 tracking-wider">💬 WhatsApp</p>
                 </div>
               </div>
             </div>

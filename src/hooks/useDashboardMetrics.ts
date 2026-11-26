@@ -17,6 +17,8 @@ export interface DashboardMetrics {
   cancelledCount: number;
   dineInCount: number;
   deliveryCount: number;
+  whatsappCount: number;
+  whatsappRevenue: number;
   topItems: Array<{ name: string; qty: number }>;
   recentOrders: Order[];
   activeTablesCount?: number;
@@ -36,6 +38,8 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
     cancelledCount: 0,
     dineInCount: 0,
     deliveryCount: 0,
+    whatsappCount: 0,
+    whatsappRevenue: 0,
     topItems: [],
     recentOrders: [],
     activeTablesCount: 0
@@ -94,6 +98,12 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
         const validOrdersCount = todayOrders.filter(o => o.status !== 'cancelled').length;
         const averageOrderValue = validOrdersCount > 0 ? todayRevenue / validOrdersCount : 0;
 
+        const whatsappOrders = todayOrders.filter(o => o.orderSource === 'whatsapp' && o.status !== 'cancelled');
+        const whatsappCount   = whatsappOrders.length;
+        const whatsappRevenue = whatsappOrders
+          .filter(o => o.status === 'delivered' || o.status === 'completed' || o.status === 'served' || o.paymentStatus === 'paid')
+          .reduce((s, o) => s + (o.totalAmount || 0), 0);
+
         const itemQtyMap: Record<string, { name: string; qty: number }> = {};
         todayOrders.forEach(o => {
           if (o.status !== 'cancelled') {
@@ -131,6 +141,8 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
           cancelledCount,
           dineInCount,
           deliveryCount,
+          whatsappCount,
+          whatsappRevenue,
           topItems,
           recentOrders: allOrders.slice(0, 5),
           activeTablesCount
@@ -268,6 +280,12 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
         const validOrdersCount = todayOrders.filter(o => o.status !== 'cancelled').length;
         const averageOrderValue = validOrdersCount > 0 ? todayRevenue / validOrdersCount : 0;
 
+        const whatsappOrders2 = todayOrders.filter(o => o.orderSource === 'whatsapp' && o.status !== 'cancelled');
+        const whatsappCount   = whatsappOrders2.length;
+        const whatsappRevenue = whatsappOrders2
+          .filter(o => o.status === 'delivered' || o.status === 'completed' || o.status === 'served' || o.paymentStatus === 'paid')
+          .reduce((s, o) => s + (o.totalAmount || 0), 0);
+
         const itemQtyMap: Record<string, { name: string; qty: number }> = {};
         todayOrders.forEach(o => {
           if (o.status !== 'cancelled') {
@@ -305,6 +323,8 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
           cancelledCount,
           dineInCount,
           deliveryCount,
+          whatsappCount,
+          whatsappRevenue,
           topItems,
           recentOrders: todayOrders.slice(0, 5),
           activeTablesCount

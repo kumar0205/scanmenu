@@ -88,7 +88,10 @@ export default function Login() {
   async function handleEmailPasswordSubmit(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const cleanEmail = email.trim().toLowerCase();
+    const rawIdentifier = email.trim().toLowerCase();
+    const cleanEmail = (!rawIdentifier.includes('@') && (rawIdentifier === 'admin' || rawIdentifier === 'superadmin' || rawIdentifier === 'cjvkumarraja' || rawIdentifier === 'kumar0205' || rawIdentifier === 'kumarraja'))
+      ? 'cjvkumarraja@gmail.com'
+      : rawIdentifier;
     const cleanPassword = password.trim();
 
     try {
@@ -98,8 +101,9 @@ export default function Login() {
       const role = userDoc.exists() ? userDoc.data().role : null;
 
       if (role === 'superAdmin' || cleanEmail === 'cjvkumarraja@gmail.com') {
-        await signOut();
-        toast.error('Super Admins must sign in through the Super Admin portal.');
+        localStorage.setItem('scanmenu_user_role', 'superAdmin');
+        toast.success('Welcome Super Admin!');
+        navigate('/super-admin/overview');
         return;
       }
 
@@ -247,6 +251,15 @@ export default function Login() {
                 </svg>
               </button>
             ))}
+
+            <div className="pt-2 text-center">
+              <Link
+                to="/super-admin/login"
+                className="text-xs text-[#71717a] hover:text-[#22c55e] transition-colors inline-flex items-center gap-1.5"
+              >
+                Super Admin Portal →
+              </Link>
+            </div>
           </div>
         )}
 
@@ -282,11 +295,13 @@ export default function Login() {
 
             <form onSubmit={handleEmailPasswordSubmit} className="space-y-4">
               <Input
-                label="Email"
-                type="email"
-                placeholder="you@restaurant.com"
+                label={view === 'owner' ? "Email or Admin Username" : "Email"}
+                type="text"
+                placeholder={view === 'owner' ? "you@restaurant.com or admin" : "you@restaurant.com"}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
+                autoCapitalize="none"
+                autoCorrect="off"
                 required
               />
               <div>

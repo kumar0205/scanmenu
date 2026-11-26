@@ -121,7 +121,8 @@ export interface Order {
   paymentMethod?: 'cash' | 'upi';
   isParcel?: boolean;
   orderType?: 'dinein' | 'delivery';
-  orderSource?: 'qr' | 'domain';
+  orderSource?: 'qr' | 'domain' | 'whatsapp';
+  whatsappPhone?: string;
   customerPhone?: string;
   address?: {
     id: string;

@@ -3,13 +3,12 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, ClipboardList, UtensilsCrossed, ChefHat, 
   Grid3X3, Bike, Star, TrendingUp, Settings, LogOut, QrCode, 
-  ChevronLeft, ChevronRight, Bell, Smartphone, Download
+  ChevronLeft, ChevronRight, Bell
 } from 'lucide-react';
 import { useAuthContext } from '../../context/AuthContext';
 import { useOrders } from '../../hooks/useOrders';
 import { useWaterRequests } from '../../hooks/useWaterRequests';
 import { useI18n } from '../../context/I18nContext';
-import { usePWA } from '../../hooks/usePWA';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
@@ -55,7 +54,6 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
   const { orders } = useOrders(restaurantId);
   const { requests } = useWaterRequests(restaurantId);
   const { t } = useI18n();
-  const { isInstallable, isStandalone, installApp, isIOS } = usePWA();
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
   const today = new Date().setHours(0, 0, 0, 0);
@@ -169,36 +167,6 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
           );
         })}
       </nav>
-
-      {!isCollapsed && (userRole === 'owner' || userRole === 'superAdmin') && !isStandalone && (isInstallable || isIOS) && (
-        <div className="m-3 p-4 bg-slate-50 dark:bg-premium-card border border-slate-200 dark:border-premium-border rounded-2xl flex flex-col gap-2">
-          <div className="flex gap-2 items-start">
-            <div className="p-2 bg-premium-success/10 border border-premium-success/20 text-premium-success rounded-xl shrink-0">
-              <Smartphone className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-slate-900 dark:text-premium-text text-xs font-semibold">Install ScanMenu</p>
-              <p className="text-slate-500 dark:text-premium-muted text-[10px] leading-tight mt-0.5">Add to home screen for order alerts & fast access.</p>
-            </div>
-          </div>
-          {isInstallable ? (
-            <button
-              onClick={() => {
-                installApp().then(success => {
-                  if (success) toast.success("App installed!");
-                });
-              }}
-              className="w-full bg-premium-success hover:bg-green-600 text-premium-bg font-extrabold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1 transition-all"
-            >
-              <Download className="w-3 h-3" /> Download App
-            </button>
-          ) : (
-            <p className="text-[9px] text-slate-500 dark:text-premium-muted leading-tight font-semibold">
-              iOS Safari: Tap <span className="font-semibold text-slate-900 dark:text-premium-text">Share</span>, then <span className="font-semibold text-slate-900 dark:text-premium-text">Add to Home Screen</span>.
-            </p>
-          )}
-        </div>
-      )}
 
       {onToggleCollapse && (
         <button

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Circle, ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle2, Circle, ChevronDown, ChevronUp, History } from 'lucide-react';
 import type { Order } from '../../types';
 
 interface TimelineProps {
@@ -11,12 +11,12 @@ export function Timeline({ order }: TimelineProps) {
   const t = (order.timeline || {}) as any;
 
   const steps = [
-    { key: 'orderedAt', label: 'Ordered', time: t.orderedAt },
-    { key: 'acceptedAt', label: 'Accepted', time: t.acceptedAt },
-    { key: 'preparingAt', label: 'Preparing', time: t.preparingAt },
-    { key: 'readyAt', label: 'Ready', time: t.readyAt },
-    { key: 'pickedUpAt', label: 'Picked Up', time: t.pickedUpAt || (order.status === 'out_for_delivery' || order.status === 'delivered' ? order.updatedAt : null) },
-    { key: 'deliveredAt', label: 'Delivered', time: t.deliveredAt || (order.status === 'delivered' ? order.updatedAt : null) },
+    { key: 'orderedAt', label: 'Order Placed', time: t.orderedAt },
+    { key: 'acceptedAt', label: 'Accepted by Kitchen', time: t.acceptedAt },
+    { key: 'preparingAt', label: 'Kitchen Preparing', time: t.preparingAt },
+    { key: 'readyAt', label: 'Ready for Dispatch', time: t.readyAt },
+    { key: 'pickedUpAt', label: 'Picked Up by Rider', time: t.pickedUpAt || (order.status === 'out_for_delivery' || order.status === 'delivered' ? order.updatedAt : null) },
+    { key: 'deliveredAt', label: 'Delivered to Customer', time: t.deliveredAt || (order.status === 'delivered' ? order.updatedAt : null) },
   ];
 
   function formatTime(timestamp: any) {
@@ -26,43 +26,49 @@ export function Timeline({ order }: TimelineProps) {
   }
 
   return (
-    <div className="bg-premium-card border border-premium-border rounded-[16px] p-5 text-left w-full space-y-4 shadow-premium">
+    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-left w-full space-y-3 shadow-lg select-none">
       <button 
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between text-left focus:outline-none select-none"
+        className="w-full flex items-center justify-between text-left focus:outline-none"
       >
-        <h4 className="text-premium-text font-extrabold text-xs uppercase tracking-wider">Delivery Timeline</h4>
-        {isOpen ? (
-          <ChevronUp className="w-4 h-4 text-premium-muted" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-premium-muted" />
-        )}
+        <div className="flex items-center gap-2">
+          <History className="w-3.5 h-3.5 text-blue-400" />
+          <h4 className="text-white font-black text-xs uppercase tracking-wider">Full Delivery Timeline</h4>
+        </div>
+        <div className="p-1 rounded-lg bg-slate-800/80 text-slate-400">
+          {isOpen ? (
+            <ChevronUp className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" />
+          )}
+        </div>
       </button>
 
       {isOpen && (
-        <div className="relative pl-6 space-y-5 pt-2 animate-fadeIn select-none">
+        <div className="relative pl-6 space-y-4 pt-2 animate-fadeIn border-t border-slate-800/80 mt-2">
           {/* Progress line */}
-          <div className="absolute left-2.5 top-2 bottom-2 w-0.5 bg-premium-border/40" />
+          <div className="absolute left-2.5 top-3 bottom-3 w-0.5 bg-slate-800" />
 
           {steps.map((step, idx) => {
             const isDone = !!step.time;
             return (
               <div key={idx} className="relative flex justify-between items-center text-xs">
                 {/* Dot Icon */}
-                <div className="absolute -left-6 top-1/2 -translate-y-1/2 flex items-center justify-center bg-premium-card p-0.5 z-10">
+                <div className="absolute -left-6 top-1/2 -translate-y-1/2 flex items-center justify-center bg-slate-900 p-0.5 z-10">
                   {isDone ? (
-                    <CheckCircle2 className="w-4 h-4 text-premium-success" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   ) : (
-                    <Circle className="w-4 h-4 text-premium-muted" />
+                    <Circle className="w-4 h-4 text-slate-600" />
                   )}
                 </div>
 
                 <div>
-                  <p className={`font-bold ${isDone ? 'text-premium-text' : 'text-premium-muted/60'}`}>{step.label}</p>
+                  <p className={`font-bold ${isDone ? 'text-white' : 'text-slate-500'}`}>{step.label}</p>
                 </div>
 
                 {isDone && (
-                  <span className="text-[10px] text-premium-muted font-mono font-bold">{formatTime(step.time)}</span>
+                  <span className="text-[10px] text-slate-400 font-mono font-bold">{formatTime(step.time)}</span>
                 )}
               </div>
             );

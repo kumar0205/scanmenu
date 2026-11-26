@@ -120,8 +120,13 @@ export function subscribeToAvailableOrders(restaurantId: string | null, callback
     allOrdersMap.forEach((orders) => {
       allOrders.push(...orders);
     });
-    // Filter unassigned
-    const unassigned = allOrders.filter(o => !o.assignedRiderId);
+    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    // Filter unassigned and exclude stale orders older than 24h
+    const unassigned = allOrders.filter(o => {
+      if (o.assignedRiderId) return false;
+      const t = typeof o.createdAt?.toMillis === 'function' ? o.createdAt.toMillis() : Date.now();
+      return t >= oneDayAgo;
+    });
     callback(unassigned);
   };
 

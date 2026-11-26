@@ -187,7 +187,7 @@ service cloud.firestore {
           request.resource.data.totalAmount is number &&
           request.resource.data.totalAmount >= 0 &&
           request.resource.data.orderType in ['dinein', 'delivery'] &&
-          request.resource.data.orderSource in ['qr', 'domain'] &&
+          request.resource.data.orderSource in ['qr', 'domain', 'whatsapp'] &&
           (
             request.resource.data.orderType != 'dinein' || 
             !('settings' in get(/databases/$(database)/documents/restaurants/$(restaurantId)).data) ||
@@ -299,6 +299,40 @@ service cloud.firestore {
       match /customers/{customerId} {
         allow read, write: if request.auth != null && (isRestaurantOwner(restaurantId) || isSuperAdmin());
       }
+    }
+
+    // ─── WhatsApp Numbers routing table ───────────────────────────────────────
+    // Stores phoneNumberId → restaurantId mapping for multi-restaurant routing.
+    // Publicly readable by the server (Admin SDK bypasses rules).
+    match /whatsappNumbers/{phoneNumberId} {
+      allow read: if isSuperAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // ─── WhatsApp session state (per restaurant) ──────────────────────────────
+    // Written only by the Express server via Admin SDK.
+    match /restaurants/{restaurantId}/whatsapp/sessions/customers/{phone} {
+      allow read: if request.auth != null &&
+        (isRestaurantOwner(restaurantId) || isSuperAdmin());
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── Customer profiles (global, keyed by phone) ───────────────────────────
+    // Written only by the Express server via Admin SDK.
+    match /customers/{phone} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
+    }
+
+    // ─── WhatsApp notification retry queue ────────────────────────────────────
+    match /whatsappNotificationQueue/{docId} {
+      allow read, write: if false; // Admin SDK only
+    }
+
+    // ─── WhatsApp logs ────────────────────────────────────────────────────────
+    match /whatsappLogs/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Admin SDK only
     }
 
     match /{path=**}/orders/{orderId} {

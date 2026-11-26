@@ -829,6 +829,16 @@ function OrderCard({ order, allOrders, currency, onAdvance, onCancel, onShowDeta
                 Rider: {order.assignedRiderName || 'Assigned'}
               </Badge>
             )}
+            {order.orderSource === 'whatsapp' && (
+              <Badge variant="green" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider whitespace-nowrap shrink-0">
+                💬 WhatsApp
+              </Badge>
+            )}
+            {order.orderSource === 'domain' && (
+              <Badge variant="gray" className="text-[9px] py-0.5 px-1.5 leading-tight uppercase font-extrabold tracking-wider whitespace-nowrap shrink-0">
+                🌐 Website
+              </Badge>
+            )}
           </div>
           {order.customerName && !order.customerName.toLowerCase().includes('walk-in') && !order.customerName.toLowerCase().includes('walk in') && (
             <p className="text-slate-550 dark:text-premium-muted text-xs mt-1.5 truncate font-semibold">{order.customerName}</p>

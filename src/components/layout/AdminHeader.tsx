@@ -1,5 +1,5 @@
 import { ReactNode, useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Bell, RefreshCw, Sun, Moon, Calendar, LogOut, Menu } from 'lucide-react';
+import { Bell, RefreshCw, Sun, Moon, Calendar, LogOut, Menu } from 'lucide-react';
 import { useAuthContext } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { doc, updateDoc } from 'firebase/firestore';

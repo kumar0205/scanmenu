@@ -626,7 +626,13 @@ export default function Settings() {
                 {deliveryEnabled && (
                   <div className="flex justify-between items-center bg-white dark:bg-[#1a1a1a] p-3 rounded-lg border border-slate-200 dark:border-[#2a2a2a] shadow-sm">
                     <span className="text-xs font-bold text-slate-700 dark:text-[#a1a1aa]">Manual Rider Assignment</span>
-                    <Toggle checked={manualRiderAssignment} onChange={setManualRiderAssignment} />
+                    <Toggle 
+                      checked={manualRiderAssignment} 
+                      onChange={(checked) => {
+                        setManualRiderAssignment(checked);
+                        setAssignmentMode(checked ? 'owner' : 'self');
+                      }} 
+                    />
                   </div>
                 )}
               </div>
@@ -660,7 +666,10 @@ export default function Settings() {
                         <button
                           key={mode}
                           type="button"
-                          onClick={() => setAssignmentMode(mode)}
+                          onClick={() => {
+                            setAssignmentMode(mode);
+                            setManualRiderAssignment(mode !== 'self');
+                          }}
                           className={`py-2 px-3 rounded-lg border font-bold text-xs capitalize transition ${
                             assignmentMode === mode
                               ? 'bg-[#22c55e]/10 border-[#22c55e] text-[#22c55e]'

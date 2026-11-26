@@ -3,6 +3,7 @@ import { DeliveryCard } from '../components/DeliveryCard';
 import type { Order } from '../../types';
 import type { DeliveryBoy } from '../types';
 import { ShoppingBag, Truck, CheckCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface MyDeliveriesProps {
   profile: DeliveryBoy | null;
@@ -33,31 +34,33 @@ export default function MyDeliveries({ profile, myOrders, currency }: MyDeliveri
     completed: completedTodayOrders.length
   };
 
-  const activeOrders = 
-    subTab === 'transit' ? transitOrders :
-    completedTodayOrders;
+  const activeOrders = subTab === 'transit' ? transitOrders : completedTodayOrders;
 
   return (
-    <div className="space-y-4 text-left">
+    <div className="space-y-4 text-left select-none">
       <div>
-        <h2 className="text-xl font-extrabold text-white">My Deliveries</h2>
-        <p className="text-xs text-[#71717a] mt-0.5">Manage your assigned and completed tasks.</p>
+        <h2 className="text-xl font-extrabold text-slate-100 tracking-tight">My Deliveries</h2>
+        <p className="text-xs text-slate-400 mt-0.5">Manage your assigned and completed tasks.</p>
       </div>
 
-      {/* Sub tabs */}
-      <div className="flex gap-2 bg-[#111111] border border-[#2a2a2a] p-1.5 rounded-2xl">
+      {/* Segmented Sub Tabs */}
+      <div className="flex gap-1.5 bg-slate-900/90 border border-slate-800 p-1.5 rounded-2xl shadow-sm">
         <button
           onClick={() => setSubTab('transit')}
-          className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-2.5 px-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-2 ${
             subTab === 'transit'
-              ? 'bg-[#22c55e] text-black shadow-md'
-              : 'text-[#a1a1aa] hover:text-white'
+              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-950/20'
+              : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Truck className="w-3.5 h-3.5" />
-          <span>Transit</span>
+          <Truck className="w-4 h-4" />
+          <span>In Transit</span>
           {counts.transit > 0 && (
-            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${subTab === 'transit' ? 'bg-black text-[#22c55e]' : 'bg-[#2a2a2a] text-white'}`}>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono ${
+                subTab === 'transit' ? 'bg-slate-950 text-emerald-400' : 'bg-slate-800 text-slate-300'
+              }`}
+            >
               {counts.transit}
             </span>
           )}
@@ -65,30 +68,57 @@ export default function MyDeliveries({ profile, myOrders, currency }: MyDeliveri
 
         <button
           onClick={() => setSubTab('completed')}
-          className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-2.5 px-3 rounded-xl font-extrabold text-xs transition flex items-center justify-center gap-2 ${
             subTab === 'completed'
-              ? 'bg-[#22c55e] text-black shadow-md'
-              : 'text-[#a1a1aa] hover:text-white'
+              ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-950/20'
+              : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>History</span>
+          <CheckCircle2 className="w-4 h-4" />
+          <span>Completed Today</span>
           {counts.completed > 0 && (
-            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${subTab === 'completed' ? 'bg-black text-[#22c55e]' : 'bg-[#2a2a2a] text-white'}`}>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono ${
+                subTab === 'completed' ? 'bg-slate-950 text-emerald-400' : 'bg-slate-800 text-slate-300'
+              }`}
+            >
               {counts.completed}
             </span>
           )}
         </button>
       </div>
 
+      {/* Orders List vs Empty State */}
       {activeOrders.length === 0 ? (
-        <div className="text-center py-20 bg-[#111111] border border-[#2a2a2a] rounded-2xl">
-          <ShoppingBag className="w-14 h-14 text-[#2a2a2a] mx-auto mb-4" />
-          <h4 className="text-white font-extrabold text-sm">No tasks in this category</h4>
-          <p className="text-xs text-[#52525b] mt-1">Assignments will appear under their respective status tabs.</p>
+        <div className="text-center py-16 px-6 bg-slate-900/60 border border-slate-800/80 rounded-2xl space-y-3.5 shadow-sm">
+          <div className="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700/80 flex items-center justify-center mx-auto text-slate-500">
+            {subTab === 'transit' ? (
+              <Truck className="w-7 h-7" />
+            ) : (
+              <ShoppingBag className="w-7 h-7" />
+            )}
+          </div>
+          <div>
+            <h4 className="text-slate-100 font-extrabold text-sm tracking-tight">
+              {subTab === 'transit' ? 'No active deliveries in transit' : 'No deliveries completed yet today'}
+            </h4>
+            <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto leading-relaxed">
+              {subTab === 'transit' 
+                ? 'Check the Available Deliveries tab to pick up and accept orders.' 
+                : 'Delivered orders will appear here along with your earnings summary.'}
+            </p>
+          </div>
+          {subTab === 'transit' && (
+            <Link
+              to="/admin/rider/available"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shadow-sm"
+            >
+              Find Available Orders →
+            </Link>
+          )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {activeOrders.map(order => (
             <DeliveryCard
               key={order.id}
