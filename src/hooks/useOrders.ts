@@ -5,6 +5,8 @@ import type { Order } from '../types';
 import { requestNotificationPermission, showLocalNotification, playNotification } from '../utils/notifications';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { isPreviewRestaurantId } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 
 export function useOrders(restaurantId: string | null, startDateStr?: string, endDateStr?: string) {
   const { restaurant } = useAuthContext();
@@ -32,6 +34,55 @@ export function useOrders(restaurantId: string | null, startDateStr?: string, en
     const todayStr = istTime.toISOString().split('T')[0];
     const startDate = startDateStr || todayStr;
     const endDate = endDateStr || todayStr;
+
+    if (isPreviewRestaurantId(restaurantId)) {
+      const unsub = previewStore.subscribeOrders(incoming => {
+        if (startDate === todayStr && endDate === todayStr) {
+          if (!isFirstLoad.current) {
+            let shouldPlaySound = false;
+            const newOrders = incoming.filter(
+              o => !prevOrdersRef.current.has(o.id) && o.status === 'pending'
+            );
+            if (newOrders.length > 0) {
+              shouldPlaySound = true;
+              newOrders.forEach(order => {
+                const currency = restaurantRef.current?.currency ?? '₹';
+                showLocalNotification(
+                  `New Order (Table ${order.tableNumber || 'Takeaway'}) 🛎️`,
+                  `${order.customerName || 'Customer'} ordered ${order.items.length} item(s) for ${currency}${order.totalAmount}`
+                );
+              });
+            }
+            const newPaymentRequests = incoming.filter(o => {
+              const prev = prevOrdersRef.current.get(o.id);
+              return o.paymentStatus === 'verifying' && (!prev || prev.paymentStatus !== 'verifying');
+            });
+            if (newPaymentRequests.length > 0) {
+              shouldPlaySound = true;
+              newPaymentRequests.forEach(order => {
+                const currency = restaurantRef.current?.currency ?? '₹';
+                showLocalNotification(
+                  `Confirm Payment (Table ${order.tableNumber || 'Takeaway'}) 💳`,
+                  `${order.customerName || 'Customer'} submitted payment of ${currency}${order.totalAmount} for verification.`
+                );
+              });
+            }
+            if (shouldPlaySound) {
+              playNotification(restaurantRef.current?.notificationSoundUrl);
+            }
+          }
+          const newMap = new Map<string, Order>();
+          incoming.forEach(o => newMap.set(o.id, o));
+          prevOrdersRef.current = newMap;
+          isFirstLoad.current = false;
+          setOrders(incoming.filter(o => o.orderDate === todayStr));
+        } else {
+          setOrders(incoming.filter(o => o.orderDate && o.orderDate >= startDate && o.orderDate <= endDate));
+        }
+        setLoading(false);
+      });
+      return unsub;
+    }
 
     // IF both start and end date are today, subscribe live
     if (startDate === todayStr && endDate === todayStr) {

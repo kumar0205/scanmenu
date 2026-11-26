@@ -19,6 +19,8 @@ import { usePWA } from '../../hooks/usePWA';
 import { provisionStaffAccount, getStaffStatus } from '../../firebase/staffAuth';
 import toast from 'react-hot-toast';
 import type { Restaurant } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 
 type RewardSettings = Restaurant['rewards'];
@@ -116,10 +118,10 @@ export default function Settings() {
   const menuUrl = `${origin}/${restaurant?.slug}`;
 
   useEffect(() => {
-    if (restaurantId) {
+    if (restaurantId && !isDemo && !isPreviewRestaurantId(restaurantId)) {
       getStaffStatus(restaurantId).then(setStaffStatus).catch(() => { });
     }
-  }, [restaurantId]);
+  }, [restaurantId, isDemo]);
 
   useEffect(() => {
     if (restaurant) {
@@ -506,8 +508,9 @@ export default function Settings() {
   }
 
   async function handleDeleteAllItems() {
-    if (isDemo) {
-      toast.success('All items deleted (demo)');
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.deleteAllMenuItems();
+      toast.success('All items deleted (Preview)');
       setDeleteItemsModal(false);
       setDeleteItemsConfirm('');
       return;

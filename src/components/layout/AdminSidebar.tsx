@@ -69,6 +69,10 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
   const roleBadge = userRole ? ROLE_BADGE[userRole] : null;
 
   async function handleSignOut() {
+    if (isDemo) {
+      navigate('/login');
+      return;
+    }
     await signOut(auth);
     toast.success('Logged out successfully');
     navigate('/login');
@@ -187,7 +191,7 @@ export function AdminSidebar({ isOpen, onClose, isCollapsed = false, onToggleCol
           )}
         >
           <LogOut className="w-[18px] h-[18px] shrink-0" />
-          {!isCollapsed && <span className="font-semibold">{t('nav.signOut')}</span>}
+          {!isCollapsed && <span className="font-semibold">{isDemo ? 'Owner Sign In' : t('nav.signOut')}</span>}
         </button>
       </div>
     </aside>

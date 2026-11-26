@@ -11,6 +11,8 @@ import { subscribeToTables, addTable, updateTable, deleteTable } from '../../fir
 import { generateQRDataURL } from '../../utils/qr';
 import toast from 'react-hot-toast';
 import type { Table } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 function getTableQrToken(table: Table): string {
   return table.qrToken || table.id.substring(0, 4);
@@ -59,8 +61,11 @@ export default function Tables() {
 
   useEffect(() => {
     if (!restaurantId) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      return previewStore.subscribeTables(setTables);
+    }
     return subscribeToTables(restaurantId, setTables);
-  }, [restaurantId]);
+  }, [restaurantId, isDemo]);
 
   // Generate QR data URLs whenever tables or restaurant changes
   useEffect(() => {
@@ -111,11 +116,8 @@ export default function Tables() {
     }
     setSaving(true);
     try {
-      if (isDemo) {
-        setTables(prev => {
-          const list = [...prev, { id: `t-${Date.now()}`, number, status: 'available' as const, currentOrderId: null, qrToken: generate4CharToken() }];
-          return list.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true, sensitivity: 'base' }));
-        });
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.addTable({ number, status: 'available', currentOrderId: null, qrToken: generate4CharToken() });
       } else if (restaurantId) {
         await addTable(restaurantId, { number, status: 'available', currentOrderId: null });
       }
@@ -126,8 +128,8 @@ export default function Tables() {
   }
 
   async function handleStatusChange(table: Table, status: Table['status']) {
-    if (isDemo) {
-      setTables(prev => prev.map(tb => tb.id === table.id ? { ...tb, status } : tb));
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.updateTable(table.id, { status });
     } else if (restaurantId) {
       await updateTable(restaurantId, table.id, { status });
     }
@@ -138,8 +140,8 @@ export default function Tables() {
   async function handleRotateQrToken(table: Table) {
     if (!confirm(`Regenerate QR code for ${t('generic.table')} ${table.number}? Old printed QR codes for this table will stop working.`)) return;
     const nextToken = generate4CharToken();
-    if (isDemo) {
-      setTables(prev => prev.map(tb => tb.id === table.id ? { ...tb, qrToken: nextToken } : tb));
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.updateTable(table.id, { qrToken: nextToken });
     } else if (restaurantId) {
       await updateTable(restaurantId, table.id, { qrToken: nextToken });
     }
@@ -149,8 +151,8 @@ export default function Tables() {
 
   async function handleDelete(table: Table) {
     if (!confirm(`${t('generic.delete')} ${t('generic.table')} ${table.number}?`)) return;
-    if (isDemo) {
-      setTables(prev => prev.filter(tb => tb.id !== table.id));
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.deleteTable(table.id);
     } else if (restaurantId) {
       await deleteTable(restaurantId, table.id);
     }
@@ -304,9 +306,15 @@ export default function Tables() {
                         Failed to generate
                       </div>
                     )}
-                    <p className="text-slate-500 dark:text-premium-muted text-[10px] text-center truncate w-full" title={qrUrl}>
+                    <a
+                      href={qrUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-premium-primary hover:underline text-[10px] text-center truncate w-full font-medium"
+                      title={`Open Table ${table.number} menu: ${qrUrl}`}
+                    >
                       {qrUrl}
-                    </p>
+                    </a>
                     <div className="flex gap-2 w-full">
                       <button
                         onClick={() => handleDownload(table)}

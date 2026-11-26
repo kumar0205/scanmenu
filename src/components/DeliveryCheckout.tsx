@@ -8,6 +8,7 @@ import { CouponInput } from './CouponInput';
 import { DeliveryFeeCard } from './DeliveryFeeCard';
 import { DeliverySummary } from './DeliverySummary';
 import toast from 'react-hot-toast';
+import { isPreviewRestaurantId } from '../lib/previewData';
 
 interface Address {
   id: string;
@@ -69,7 +70,7 @@ export function DeliveryCheckout({
       setSelectedAddress(localAddrs[0]);
     }
 
-    if (!uid || currentUser.isAnonymous) {
+    if (!uid || currentUser.isAnonymous || isPreviewRestaurantId(restaurantId)) {
       return;
     }
 
@@ -115,7 +116,7 @@ export function DeliveryCheckout({
   // 3. Save/Update address helper
   async function handleSaveAddress(addressData: Omit<Address, 'id'> & { id?: string }) {
     try {
-      if (!uid || currentUser.isAnonymous) {
+      if (!uid || currentUser.isAnonymous || isPreviewRestaurantId(restaurantId)) {
         throw new Error("LocalMode");
       }
 

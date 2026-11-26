@@ -11,9 +11,11 @@ import { formatTimeAgo } from '../../utils/formatters';
 import { useNow } from '../../hooks/useNow';
 import toast from 'react-hot-toast';
 import type { Rating } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 export default function Ratings() {
-  const { restaurantId, restaurant } = useAuthContext();
+  const { restaurantId, restaurant, isDemo } = useAuthContext();
   const { t } = useI18n();
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,8 +23,11 @@ export default function Ratings() {
 
   useEffect(() => {
     if (!restaurantId) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      return previewStore.subscribeRatings(r => { setRatings(r); setLoading(false); });
+    }
     return subscribeToRatings(restaurantId, r => { setRatings(r); setLoading(false); });
-  }, [restaurantId]);
+  }, [restaurantId, isDemo]);
 
   const pending = ratings.filter(r => !r.verified).length;
   const verified = ratings.filter(r => r.verified).length;
@@ -30,7 +35,10 @@ export default function Ratings() {
 
   async function verify(rating: Rating) {
     try {
-      if (restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.verifyPreviewRating(rating.id);
+        toast.success('Rating verified successfully!');
+      } else if (restaurantId) {
         await verifyRating(restaurantId, rating.id);
         toast.success('Rating verified successfully!');
       }

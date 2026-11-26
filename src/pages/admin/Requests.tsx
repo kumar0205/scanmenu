@@ -11,9 +11,11 @@ import { useNow } from '../../hooks/useNow';
 import { GlassWater, Check, Clock, BellRing, ArrowUpDown, ClipboardList, CreditCard } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Timestamp } from 'firebase/firestore';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 export default function Requests() {
-  const { restaurantId } = useAuthContext();
+  const { restaurantId, isDemo } = useAuthContext();
   const [filter, setFilter] = useState<'pending' | 'completed'>('pending');
   const [sortOrder, setSortOrder] = useState<'latest' | 'oldest'>('oldest');
   const { requests, loading } = useWaterRequests(restaurantId, filter);
@@ -35,6 +37,17 @@ export default function Requests() {
   async function handleComplete(requestId: string, type?: 'water' | 'waiter' | 'payment', orderId?: string) {
     if (!restaurantId) return;
     try {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        if (type === 'payment' && orderId) {
+          previewStore.verifyPreviewOrderPayment(orderId, undefined, requestId);
+          toast.success('Payment verified!');
+        } else {
+          previewStore.completePreviewRequest(requestId);
+          if (type === 'waiter') toast.success('Waiter call marked as resolved!');
+          else toast.success('Water request marked as served!');
+        }
+        return;
+      }
       if (type === 'payment' && orderId) {
         await verifyOrderPayment(restaurantId, orderId, undefined, requestId);
         toast.success('Payment verified!');
@@ -51,6 +64,11 @@ export default function Requests() {
   async function handleReject(requestId: string, orderId?: string) {
     if (!restaurantId || !orderId) return;
     try {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.rejectPreviewOrderPayment(orderId, undefined, requestId);
+        toast.success('Payment rejected. Customer can retry.');
+        return;
+      }
       await rejectOrderPayment(restaurantId, orderId, undefined, requestId);
       toast.success('Payment rejected. Customer can retry.');
     } catch {

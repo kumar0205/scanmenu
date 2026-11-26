@@ -14,9 +14,11 @@ import type { Order } from '../../types';
 import type { DeliveryBoy } from '../../delivery/types';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 export default function Riders() {
-  const { restaurantId, user, restaurant, globalStartDate, globalEndDate } = useAuthContext();
+  const { restaurantId, user, restaurant, isDemo, globalStartDate, globalEndDate } = useAuthContext();
   const currency = restaurant?.currency ?? '₹';
 
   const [riders, setRiders] = useState<DeliveryBoy[]>([]);
@@ -33,6 +35,15 @@ export default function Riders() {
   // Subscriptions to database
   useEffect(() => {
     if (!restaurantId) return;
+
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      setRiders([]);
+      const unsub = previewStore.subscribeOrders((allOrders) => {
+        setOrders(allOrders.filter((o) => o.orderType === 'delivery'));
+        setLoading(false);
+      });
+      return unsub;
+    }
 
     setLoading(true);
 

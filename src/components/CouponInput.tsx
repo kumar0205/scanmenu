@@ -3,6 +3,8 @@ import { Tag, Loader2, Check, X } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import toast from 'react-hot-toast';
+import { isPreviewRestaurantId } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 
 interface CouponInputProps {
   restaurantId: string;
@@ -24,6 +26,29 @@ export function CouponInput({ restaurantId, cartTotal, onApplyCoupon, appliedCou
 
     setChecking(true);
     try {
+      if (isPreviewRestaurantId(restaurantId)) {
+        const previewCoupon = previewStore.getCoupon(code);
+        if (!previewCoupon || !previewCoupon.isActive) {
+          toast.error('Invalid coupon code (Try SPICE10 or WELCOME50)');
+          onApplyCoupon(null, 0);
+          return;
+        }
+        if (previewCoupon.minOrderAmount && cartTotal < previewCoupon.minOrderAmount) {
+          toast.error(`Minimum order amount of ₹${previewCoupon.minOrderAmount} required`);
+          onApplyCoupon(null, 0);
+          return;
+        }
+        let discount = previewCoupon.discountType === 'percentage'
+          ? Math.round(cartTotal * (previewCoupon.discountValue / 100))
+          : previewCoupon.discountValue;
+        if (previewCoupon.maxDiscountAmount && discount > previewCoupon.maxDiscountAmount) {
+          discount = previewCoupon.maxDiscountAmount;
+        }
+        onApplyCoupon({ ...previewCoupon, code }, discount);
+        toast.success('Coupon applied (Preview)!');
+        return;
+      }
+
       const couponDocRef = doc(db, 'restaurants', restaurantId, 'coupons', code);
       const couponSnap = await getDoc(couponDocRef);
 

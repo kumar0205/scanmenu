@@ -3,6 +3,8 @@ import { subscribeToOrders } from '../firebase/db';
 import type { Order } from '../types';
 import { doc, getDoc, setDoc, getDocs, collection, Timestamp, query, where } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { isPreviewRestaurantId } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 
 export interface DashboardMetrics {
   todayRevenue: number;
@@ -55,6 +57,97 @@ export function useDashboardMetrics(restaurantId: string | null, startDateStr?: 
     const todayStr = istTime.toISOString().split('T')[0];
     const startDate = startDateStr || todayStr;
     const endDate = endDateStr || todayStr;
+
+    if (isPreviewRestaurantId(restaurantId)) {
+      const unsubscribe = previewStore.subscribeOrders((allOrders) => {
+        const rangeOrders = allOrders.filter(
+          o => o.orderDate && o.orderDate >= startDate && o.orderDate <= endDate
+        );
+        const completedOrders = rangeOrders.filter(
+          o => o.status !== 'cancelled' && (o.status === 'completed' || o.status === 'served' || o.status === 'delivered' || o.paymentStatus === 'paid')
+        );
+        const todayRevenue = completedOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+
+        let pendingCount = 0;
+        let preparingCount = 0;
+        let readyCount = 0;
+        let servedCount = 0;
+        let outForDeliveryCount = 0;
+        let deliveredCount = 0;
+        let cancelledCount = 0;
+        let dineInCount = 0;
+        let deliveryCount = 0;
+
+        rangeOrders.forEach(o => {
+          const status = o.status;
+          if (status === 'pending') pendingCount++;
+          else if (status === 'preparing') preparingCount++;
+          else if (status === 'ready') readyCount++;
+          else if (status === 'served' || status === 'completed') servedCount++;
+          else if (status === 'out_for_delivery' || (status as any) === 'outForDelivery') outForDeliveryCount++;
+          else if (status === 'delivered') deliveredCount++;
+          else if (status === 'cancelled') cancelledCount++;
+
+          if (status !== 'cancelled') {
+            if (o.orderType === 'delivery') deliveryCount++;
+            else dineInCount++;
+          }
+        });
+
+        const validOrdersCount = rangeOrders.filter(o => o.status !== 'cancelled').length;
+        const averageOrderValue = validOrdersCount > 0 ? todayRevenue / validOrdersCount : 0;
+
+        const whatsappOrders = rangeOrders.filter(o => o.orderSource === 'whatsapp' && o.status !== 'cancelled');
+        const whatsappCount = whatsappOrders.length;
+        const whatsappRevenue = whatsappOrders
+          .filter(o => o.status === 'delivered' || o.status === 'completed' || o.status === 'served' || o.paymentStatus === 'paid')
+          .reduce((s, o) => s + (o.totalAmount || 0), 0);
+
+        const itemQtyMap: Record<string, { name: string; qty: number }> = {};
+        rangeOrders.forEach(o => {
+          if (o.status !== 'cancelled') {
+            o.items.forEach(item => {
+              const key = item.itemId;
+              if (!itemQtyMap[key]) itemQtyMap[key] = { name: item.name, qty: 0 };
+              itemQtyMap[key].qty += item.qty;
+            });
+          }
+        });
+
+        const topItems = Object.values(itemQtyMap)
+          .sort((a, b) => b.qty - a.qty)
+          .slice(0, 5);
+
+        const uniqueTables = new Set(
+          rangeOrders
+            .filter(o => o.orderType !== 'delivery' && o.tableNumber)
+            .map(o => o.tableNumber)
+        );
+
+        setMetrics({
+          todayRevenue,
+          todayOrdersCount: validOrdersCount,
+          averageOrderValue,
+          pendingCount,
+          preparingCount,
+          readyCount,
+          servedCount,
+          outForDeliveryCount,
+          deliveredCount,
+          cancelledCount,
+          dineInCount,
+          deliveryCount,
+          whatsappCount,
+          whatsappRevenue,
+          topItems,
+          recentOrders: (startDate === todayStr && endDate === todayStr ? allOrders : rangeOrders).slice(0, 5),
+          activeTablesCount: uniqueTables.size,
+        });
+        setOrders(rangeOrders);
+        setLoading(false);
+      });
+      return unsubscribe;
+    }
 
     // IF both start and end date are today, subscribe live
     if (startDate === todayStr && endDate === todayStr) {

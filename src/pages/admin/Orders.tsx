@@ -20,6 +20,8 @@ import { collection, query, where, getDocs, doc, updateDoc, Timestamp } from 'fi
 import { db } from '../../firebase/config';
 import { acceptDeliveryOrder } from '../../delivery/firebase/riderDb';
 import type { DeliveryBoy } from '../../delivery/types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 
@@ -63,6 +65,11 @@ export default function Orders() {
   // Fetch online available riders when modal opens
   useEffect(() => {
     if (!assigningRiderOrder || !restaurantId) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      setAvailableRiders([]);
+      setLoadingRiders(false);
+      return;
+    }
     setLoadingRiders(true);
     
     const ridersQuery = query(collection(db, 'deliveryBoys'), where('isOnline', '==', true));
@@ -83,6 +90,12 @@ export default function Orders() {
 
   async function handleAssignRider(riderId: string) {
     if (!assigningRiderOrder || !restaurantId) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.updatePreviewOrderStatus(assigningRiderOrder.id, 'out_for_delivery');
+      toast.success('Order marked out for delivery (Preview)');
+      setAssigningRiderOrder(null);
+      return;
+    }
     try {
       await acceptDeliveryOrder(restaurantId, assigningRiderOrder.id, riderId);
       toast.success('Rider assigned successfully! Order is out for delivery.');
@@ -95,6 +108,11 @@ export default function Orders() {
 
   async function handleBroadcastOrder() {
     if (!assigningRiderOrder || !restaurantId) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      toast.success('Order broadcasted (Preview)');
+      setAssigningRiderOrder(null);
+      return;
+    }
     try {
       await updateDoc(doc(db, 'restaurants', restaurantId, 'orders', assigningRiderOrder.id), {
         broadcastRiderClaim: true,
@@ -201,7 +219,9 @@ export default function Orders() {
     const s = next[order.status];
     if (!s) return;
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrderStatus(order.id, s);
+      } else if (restaurantId) {
         await updateOrderStatus(restaurantId, order.id, s);
       }
       toast.success(t('orders.updateStatus'));
@@ -214,7 +234,9 @@ export default function Orders() {
   async function cancel(order: Order) {
     if (!window.confirm('Are you sure you want to cancel this order?')) return;
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrderStatus(order.id, 'cancelled');
+      } else if (restaurantId) {
         await updateOrderStatus(restaurantId, order.id, 'cancelled');
       }
       toast.success(t('orders.updateStatus'));
@@ -228,7 +250,9 @@ export default function Orders() {
 
   async function markPaid(order: Order, paymentMethod?: 'cash' | 'upi') {
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.verifyPreviewOrderPayment(order.id, order.sessionId, undefined, paymentMethod);
+      } else if (restaurantId) {
         await verifyOrderPayment(restaurantId, order.id, order.sessionId, undefined, paymentMethod);
       }
       toast.success(`Payment marked as paid (${paymentMethod ? paymentMethod.toUpperCase() : 'N/A'})`);

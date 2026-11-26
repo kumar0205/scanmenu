@@ -14,6 +14,8 @@ import { uploadToCloudinary } from '../../utils/cloudinary';
 import { Timestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import type { MenuItem, Category } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 
 interface ItemForm {
@@ -100,7 +102,9 @@ export default function Menu() {
     }
     setSaving(true);
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.addCategory({ name, order: categories.length, isActive: true });
+      } else if (restaurantId) {
         await addCategory(restaurantId, { name, order: categories.length, isActive: true });
       }
       toast.success(t('generic.success'));
@@ -125,8 +129,17 @@ export default function Menu() {
     setDraggedIndex(null);
     setDragOverIndex(null);
 
-    if (isDemo || !restaurantId) {
-      toast.success('Categories reordered (demo)');
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      reordered.forEach((cat, idx) => {
+        if (cat.order !== idx) {
+          previewStore.updateCategory(cat.id, { order: idx });
+        }
+      });
+      toast.success('Category order updated (Preview)');
+      return;
+    }
+
+    if (!restaurantId) {
       return;
     }
 
@@ -216,20 +229,26 @@ export default function Menu() {
 
     setSaving(true);
     try {
-      if (!isDemo && restaurantId) {
-        const data = {
-          name,
-          description: itemForm.description.trim(),
-          price,
-          categoryId: itemForm.categoryId,
-          isVeg: itemForm.isVeg,
-          imageUrl: itemForm.imageUrl,
-          isAvailable: true,
-          order: editItem?.order ?? items.length,
-          createdAt: editItem?.createdAt ?? Timestamp.now(),
-          isCombo: itemForm.isCombo || false,
-          comboPrices: itemForm.isCombo ? (itemForm.comboPrices || []) : [],
-        };
+      const data = {
+        name,
+        description: itemForm.description.trim(),
+        price,
+        categoryId: itemForm.categoryId,
+        isVeg: itemForm.isVeg,
+        imageUrl: itemForm.imageUrl,
+        isAvailable: true,
+        order: editItem?.order ?? items.length,
+        createdAt: editItem?.createdAt ?? Timestamp.now(),
+        isCombo: itemForm.isCombo || false,
+        comboPrices: itemForm.isCombo ? (itemForm.comboPrices || []) : [],
+      };
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        if (editItem) {
+          previewStore.updateMenuItem(editItem.id, data);
+        } else {
+          previewStore.addMenuItem(data);
+        }
+      } else if (restaurantId) {
         if (editItem) {
           await updateMenuItem(restaurantId, editItem.id, data);
         } else {
@@ -406,7 +425,9 @@ export default function Menu() {
   }
 
   async function toggleAvailable(item: MenuItem) {
-    if (!isDemo && restaurantId) {
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.updateMenuItem(item.id, { isAvailable: !item.isAvailable });
+    } else if (restaurantId) {
       await updateMenuItem(restaurantId, item.id, { isAvailable: !item.isAvailable });
     }
     toast.success(t('generic.success'));
@@ -414,7 +435,9 @@ export default function Menu() {
 
   async function handleDeleteItem(item: MenuItem) {
     if (!confirm(`${t('generic.delete')} "${item.name}"?`)) return;
-    if (!isDemo && restaurantId) {
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.deleteMenuItem(item.id);
+    } else if (restaurantId) {
       await deleteMenuItem(restaurantId, item.id);
     }
     toast.success(t('menu.itemDeleted'));
@@ -422,7 +445,9 @@ export default function Menu() {
 
   async function handleDeleteCategory(cat: Category) {
     if (!confirm(`${t('generic.delete')} "${cat.name}"?`)) return;
-    if (!isDemo && restaurantId) {
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      previewStore.deleteCategory(cat.id);
+    } else if (restaurantId) {
       await deleteCategory(restaurantId, cat.id);
     }
     toast.success(t('generic.success'));

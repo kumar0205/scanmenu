@@ -15,6 +15,8 @@ import { BlurImage } from '../../components/ui/BlurImage';
 import { placeOrderTransaction } from '../../firebase/placeOrderTransaction';
 import { DeliveryCheckout } from '../../components/DeliveryCheckout';
 import { DeliveryTracker } from '../../components/DeliveryTracker';
+import { isPreviewRestaurant, isPreviewSlug } from '../../lib/previewData';
+import { previewStore } from '../../lib/previewStore';
 let top3SetCache: Set<string> = new Set();
 function updateTop3Cache(allItems: MenuItem[]) {
   const scored = allItems.map(item => {
@@ -47,13 +49,26 @@ export default function MenuPage() {
 
   const { restaurant, loading: rLoading, notFound } = useRestaurant(restaurantSlug);
 
+  const isPreview = isPreviewRestaurant(restaurant) || isPreviewSlug(restaurantSlug);
   const hasFirebase = !!import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_API_KEY !== 'placeholder';
 
   useEffect(() => {
     async function resolveTable() {
       if (!queryTable || !restaurant?.id) return;
       if (queryTable === tableId || queryTable === tableNumber) return; // Already resolved
-      
+
+      if (isPreview) {
+        const previewTable = previewStore.getTableById(queryTable);
+        if (previewTable) {
+          setTableNumber(previewTable.number);
+          setTableId(previewTable.id);
+        } else {
+          setTableNumber(queryTable);
+          setTableId(queryTable);
+        }
+        return;
+      }
+
       if (hasFirebase) {
         try {
           const tableData = await getTableById(restaurant.id, queryTable);
@@ -75,10 +90,10 @@ export default function MenuPage() {
       }
     }
     resolveTable();
-  }, [queryTable, restaurant?.id, tableId, tableNumber, setTableNumber, setTableId, hasFirebase]);
+  }, [queryTable, restaurant?.id, tableId, tableNumber, setTableNumber, setTableId, hasFirebase, isPreview]);
 
   useEffect(() => {
-    if (hasFirebase) {
+    if (hasFirebase && !isPreview) {
       const unsubscribe = onAuthStateChanged(auth, () => {
         if (!auth.currentUser) {
           signInAnonymously(auth).catch(console.error);
@@ -86,7 +101,7 @@ export default function MenuPage() {
       });
       return () => unsubscribe();
     }
-  }, [hasFirebase]);
+  }, [hasFirebase, isPreview]);
 
   useEffect(() => {
     if (!isDineIn) {
@@ -151,17 +166,66 @@ export default function MenuPage() {
   // Active orders tracking
   useEffect(() => {
     if (!restaurant?.id) return;
-    const hasFirebase = !!import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_API_KEY !== 'placeholder';
-    if (!hasFirebase) return;
     const storedStr = localStorage.getItem('scanmenu_active_orders');
-    console.log('[MenuPage] active orders storedStr:', storedStr, 'tableNumber:', tableNumber);
     if (!storedStr) {
       setActiveOrders([]);
       return;
     }
-    let stored: Array<{ sessionId: string; orderId: string; tableNumber?: string; isParcel?: boolean }> = [];
+    let stored: Array<{ sessionId: string; orderId: string; tableNumber?: string; isParcel?: boolean; restaurantId?: string }> = [];
     try { stored = JSON.parse(storedStr); } catch (e) { console.error(e); }
-    const filtered = stored.filter(o => !tableNumber || o.tableNumber === tableNumber || o.isParcel || o.tableNumber === 'Takeaway');
+
+    if (isPreview) {
+      const previewStored = stored.filter(
+        o => (o.orderId.startsWith('preview-order-') || o.restaurantId === restaurant.id) &&
+          (!tableNumber || o.tableNumber === tableNumber || o.isParcel || o.tableNumber === 'Takeaway')
+      );
+      if (previewStored.length === 0) {
+        setActiveOrders([]);
+        return;
+      }
+      const unsub = previewStore.subscribeOrders((allPreviewOrders) => {
+        const nextActive: Order[] = [];
+        previewStored.forEach(({ sessionId, orderId }) => {
+          const orderData = allPreviewOrders.find(o => o.id === orderId);
+          if (!orderData) {
+            const currentStored: Array<{ orderId: string }> = JSON.parse(localStorage.getItem('scanmenu_active_orders') || '[]');
+            const filteredStored = currentStored.filter(o => o.orderId !== orderId);
+            localStorage.setItem('scanmenu_active_orders', JSON.stringify(filteredStored));
+            if (filteredStored.length === 0) localStorage.removeItem('scanmenu_locked_table');
+            return;
+          }
+          const isCompleted = orderData.status === 'completed' || orderData.status === 'cancelled' || orderData.status === 'delivered';
+          if (isCompleted) {
+            const history: Array<any> = JSON.parse(localStorage.getItem('scanmenu_orders_history') || '[]');
+            if (!history.some(h => h.id === orderId)) {
+              history.push({
+                ...orderData,
+                id: orderId,
+                sessionId,
+                restaurantId: restaurant.id,
+                placedDateStr: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
+              });
+              localStorage.setItem('scanmenu_orders_history', JSON.stringify(history));
+            }
+            const currentStored: Array<{ orderId: string }> = JSON.parse(localStorage.getItem('scanmenu_active_orders') || '[]');
+            const filteredStored = currentStored.filter(o => o.orderId !== orderId);
+            localStorage.setItem('scanmenu_active_orders', JSON.stringify(filteredStored));
+            if (filteredStored.length === 0) localStorage.removeItem('scanmenu_locked_table');
+            setActiveOrdersVersion(v => v + 1);
+          } else {
+            nextActive.push({ ...orderData, id: orderId, sessionId });
+          }
+        });
+        setActiveOrders(nextActive.sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)));
+      });
+      return unsub;
+    }
+
+    if (!hasFirebase) return;
+    const filtered = stored.filter(
+      o => !o.orderId.startsWith('preview-order-') &&
+        (!tableNumber || o.tableNumber === tableNumber || o.isParcel || o.tableNumber === 'Takeaway')
+    );
     console.log('[MenuPage] filtered active orders:', filtered);
     if (tableNumber) {
       const pruned = stored.filter(o => o.tableNumber && o.tableNumber !== tableNumber && !o.isParcel && o.tableNumber !== 'Takeaway');
@@ -232,10 +296,13 @@ export default function MenuPage() {
       unsubs.push(unsub);
     });
     return () => { unsubs.forEach(unsub => unsub()); };
-  }, [restaurant?.id, tableNumber, activeOrdersVersion]);
+  }, [restaurant?.id, tableNumber, activeOrdersVersion, isPreview, hasFirebase]);
 
   useEffect(() => {
-    const history: Order[] = JSON.parse(localStorage.getItem('scanmenu_orders_history') || '[]');
+    const rawHistory: Array<Order & { restaurantId?: string }> = JSON.parse(localStorage.getItem('scanmenu_orders_history') || '[]');
+    const history = rawHistory.filter(o =>
+      isPreview ? (o.id.startsWith('preview-order-') || o.restaurantId === restaurant?.id) : !o.id.startsWith('preview-order-')
+    );
     // Sort local history newest first
     history.sort((a, b) => {
       const timeA = typeof a.createdAt?.seconds === 'number' ? a.createdAt.seconds : Date.now();
@@ -243,7 +310,7 @@ export default function MenuPage() {
       return timeB - timeA;
     });
     setHistoryOrders(history);
-  }, [activeOrdersVersion]);
+  }, [activeOrdersVersion, isPreview, restaurant?.id]);
 
   // const dismissActiveOrder = (orderId: string) => {
   //   const dismissed: string[] = JSON.parse(localStorage.getItem('scanmenu_dismissed_trackers') || '[]');
@@ -367,6 +434,12 @@ export default function MenuPage() {
         setTableNumber(finalTable);
       }
     }
+    if (isPreview) {
+      previewStore.createPreviewRequest({ tableNumber: finalTable, qty: 1, type: 'waiter' });
+      toast.success("Waiter called! (Local preview)");
+      setRequestCooldown(60);
+      return;
+    }
     if (hasFirebase && restaurant?.id) {
       createWaterRequest(restaurant.id, finalTable, 1, 'waiter')
         .then(() => {
@@ -441,8 +514,10 @@ export default function MenuPage() {
       
       const newSubtotal = updatedItems.reduce((acc, item) => acc + item.price * item.qty, 0);
       const newTotal = Math.round(newSubtotal * 1.05 * 100) / 100;
-      
-      if (hasFirebase) {
+
+      if (isPreview) {
+        previewStore.addExtraItemsToPreviewOrder(selectedOrderForExtra.id, updatedItems, newTotal);
+      } else if (hasFirebase) {
         const orderRef = doc(db, 'restaurants', restaurant.id, 'orders', selectedOrderForExtra.id);
         await updateDoc(orderRef, {
           items: updatedItems,
@@ -499,8 +574,10 @@ export default function MenuPage() {
       
       const newSubtotal = updatedItems.reduce((acc, item) => acc + item.price * item.qty, 0);
       const newTotal = Math.round(newSubtotal * 1.05 * 100) / 100;
-      
-      if (hasFirebase) {
+
+      if (isPreview) {
+        previewStore.addExtraItemsToPreviewOrder(order.id, updatedItems, newTotal);
+      } else if (hasFirebase) {
         const orderRef = doc(db, 'restaurants', restaurant.id, 'orders', order.id);
         await updateDoc(orderRef, {
           items: updatedItems,
@@ -538,6 +615,46 @@ export default function MenuPage() {
     const finalCustomerName = customerName.trim() || 'User';
     setPlacing(true);
     try {
+      if (isPreview) {
+        const cgstRate = restaurant.tax?.cgstEnabled ? (restaurant.tax.cgstPercent / 100) : 0;
+        const sgstRate = restaurant.tax?.sgstEnabled ? (restaurant.tax.sgstPercent / 100) : 0;
+        const taxes = Math.round(cartTotal * (cgstRate + sgstRate) * 100) / 100;
+        const finalTotal = Math.round((cartTotal + taxes) * 100) / 100;
+
+        const { orderId, sessionId } = previewStore.createPreviewOrder({
+          customerId: 'preview-guest',
+          customerName: finalCustomerName,
+          tableId: tableId || tableNumber || 'Takeaway',
+          tableNumber: tableNumber || 'Takeaway',
+          items: cart,
+          subtotal: cartTotal,
+          taxes,
+          totalAmount: finalTotal,
+          note: note || '',
+          orderType: 'dinein',
+          orderSource: isDineIn ? 'qr' : 'domain',
+          isParcel,
+        });
+
+        const activeOrdersList = JSON.parse(localStorage.getItem('scanmenu_active_orders') || '[]');
+        activeOrdersList.push({ sessionId, orderId, tableNumber: tableNumber || 'Takeaway', isParcel, restaurantId: restaurant.id });
+        localStorage.setItem('scanmenu_active_orders', JSON.stringify(activeOrdersList));
+        localStorage.setItem('scanmenu_locked_table', tableNumber);
+        if (tableNumber) {
+          localStorage.setItem('scanmenu_last_table', tableNumber);
+        }
+        localStorage.setItem('lastOrderId', orderId);
+        localStorage.setItem('lastRestaurantSlug', restaurantSlug ?? '');
+
+        clearCart();
+        setIsParcel(false);
+        setCartOpen(false);
+        toast.success('Order placed locally (Preview mode — not saved to Firebase)');
+        setActiveTab('history');
+        setActiveOrdersVersion(v => v + 1);
+        return;
+      }
+
       // Ensure the user is fully signed in anonymously before proceeding
       let currentUid = auth.currentUser?.uid;
       if (!currentUid) {
@@ -642,10 +759,52 @@ export default function MenuPage() {
     }
   }
 
-  async function handlePlaceDeliveryOrder(selectedAddress: any, coupon: any | null, _discountAmount: number) {
+  async function handlePlaceDeliveryOrder(selectedAddress: any, coupon: any | null, discountAmount: number) {
     if (!restaurant) return;
     setPlacing(true);
     try {
+      if (isPreview) {
+        const cgstRate = restaurant.tax?.cgstEnabled ? (restaurant.tax.cgstPercent / 100) : 0;
+        const sgstRate = restaurant.tax?.sgstEnabled ? (restaurant.tax.sgstPercent / 100) : 0;
+        const taxes = Math.round(cartTotal * (cgstRate + sgstRate) * 100) / 100;
+        const platformFee = restaurant.settings?.fees?.platformFee ?? 5;
+        const places = restaurant.settings?.delivery?.places || [];
+        const matchedPlace = selectedAddress?.town
+          ? places.find((p: any) => p.place.toLowerCase() === selectedAddress.town.toLowerCase())
+          : null;
+        const deliveryFee = matchedPlace ? matchedPlace.fee : (restaurant.settings?.fees?.deliveryFee ?? 30);
+        const finalTotal = Math.max(0, Math.round((cartTotal + taxes + platformFee + deliveryFee - (discountAmount || 0)) * 100) / 100);
+
+        const { orderId, sessionId } = previewStore.createPreviewOrder({
+          customerId: 'preview-guest',
+          customerName: selectedAddress.name || customerName || 'User',
+          customerPhone: selectedAddress.phone,
+          orderType: 'delivery',
+          orderSource: 'domain',
+          address: selectedAddress,
+          items: cart,
+          subtotal: cartTotal,
+          taxes,
+          deliveryFee,
+          platformFee,
+          totalAmount: finalTotal,
+          note: note || '',
+        });
+
+        const activeOrdersList = JSON.parse(localStorage.getItem('scanmenu_active_orders') || '[]');
+        activeOrdersList.push({ sessionId, orderId, isParcel: false, tableNumber: 'Takeaway', restaurantId: restaurant.id });
+        localStorage.setItem('scanmenu_active_orders', JSON.stringify(activeOrdersList));
+        localStorage.setItem('lastOrderId', orderId);
+        localStorage.setItem('lastRestaurantSlug', restaurantSlug ?? '');
+
+        clearCart();
+        setCartOpen(false);
+        toast.success('Delivery order placed locally (Preview mode)');
+        setActiveTab('history');
+        setActiveOrdersVersion(v => v + 1);
+        return;
+      }
+
       const sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
         : Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -801,9 +960,16 @@ export default function MenuPage() {
                 </div>
               )}
               <div className="text-left">
-                <p className="text-sm font-bold leading-tight text-stone-900 font-display pr-2">
-                  {restaurant?.name ?? ''}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-bold leading-tight text-stone-900 font-display pr-1">
+                    {restaurant?.name ?? ''}
+                  </p>
+                  {isPreview && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold uppercase tracking-wider">
+                      Preview
+                    </span>
+                  )}
+                </div>
                 <p className="text-[10px] text-stone-500 leading-tight">
                   Digital Menu{tableNumber ? ` · Table ${tableNumber}` : ''}
                 </p>
@@ -1799,7 +1965,15 @@ export default function MenuPage() {
 
                     try {
                       // 1. Send request to the restaurant owner/waiter
-                      if (hasFirebase) {
+                      if (isPreview) {
+                        previewStore.createPreviewRequest({
+                          tableNumber: finalTable,
+                          qty: waterQty,
+                          type: 'water',
+                          ml: opt.ml,
+                          price: opt.price,
+                        });
+                      } else if (hasFirebase) {
                         await createWaterRequest(restaurant.id, finalTable, waterQty, 'water', opt.ml, opt.price);
                       }
 

@@ -1,5 +1,6 @@
 import { doc, runTransaction, collection, Timestamp, setDoc } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
+import { isPreviewRestaurantId } from '../lib/previewData';
 
 interface PlaceOrderParams {
   restaurantId: string;
@@ -43,6 +44,10 @@ export async function placeOrderTransaction(db: Firestore, params: PlaceOrderPar
     sessionId,
     isParcel
   } = params;
+
+  if (isPreviewRestaurantId(restaurantId)) {
+    throw new Error('Preview restaurant orders are stored locally and never sent to Firebase.');
+  }
 
   // Pre-generate order reference to get its ID
   const orderCollectionRef = collection(db, 'restaurants', restaurantId, 'orders');

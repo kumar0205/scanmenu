@@ -8,10 +8,13 @@ import { getOrder, submitRating, updateOrder } from '../../firebase/db';
 import { auth } from '../../firebase/config';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import type { Order } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurant, isPreviewSlug } from '../../lib/previewData';
 
 export default function RatingPage() {
   const { restaurantSlug, orderId } = useParams<{ restaurantSlug: string; orderId: string }>();
   const { restaurant, loading: rLoading } = useRestaurant(restaurantSlug);
+  const isPreview = isPreviewSlug(restaurantSlug) || isPreviewRestaurant(restaurant) || Boolean(orderId?.startsWith('preview-order-'));
 
   const getMenuUrl = () => {
     const table = localStorage.getItem('scanmenu_last_table');
@@ -34,7 +37,7 @@ export default function RatingPage() {
 
   useEffect(() => {
     const hasFirebase = !!import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_API_KEY !== 'placeholder';
-    if (hasFirebase) {
+    if (hasFirebase && !isPreview) {
       const unsubscribe = onAuthStateChanged(auth, (u) => {
         if (!u) {
           signInAnonymously(auth).catch(console.error);
@@ -42,10 +45,19 @@ export default function RatingPage() {
       });
       return () => unsubscribe();
     }
-  }, []);
+  }, [isPreview]);
 
   useEffect(() => {
     if (!restaurant || !orderId) return;
+    if (isPreview) {
+      const o = previewStore.getOrder(orderId);
+      if (o) {
+        setOrder(o);
+        if (o.ratingSubmitted) setAlreadyRated(true);
+      }
+      setOLoading(false);
+      return;
+    }
     getOrder(restaurant.id, orderId)
       .then(o => {
         if (!o) { setOLoading(false); return; }
@@ -57,7 +69,7 @@ export default function RatingPage() {
         // Auth session may have changed (anonymous UID mismatch)
         setOLoading(false);
       });
-  }, [restaurant, orderId]);
+  }, [restaurant, orderId, isPreview]);
 
   async function submit() {
     if (!restaurant || !order || stars === 0) {
@@ -66,6 +78,21 @@ export default function RatingPage() {
     }
     setSubmitting(true);
     try {
+      if (isPreview) {
+        previewStore.submitPreviewRating({
+          orderId: order.id,
+          customerName: order.customerName,
+          tableNumber: order.tableNumber,
+          stars,
+          comment,
+          rewardClaimed: reward,
+          verified: false,
+          createdAt: Timestamp.now(),
+        });
+        setSubmitted(true);
+        toast.success('Thank you for your feedback! (Preview)');
+        return;
+      }
       await submitRating(restaurant.id, {
         orderId: order.id,
         customerName: order.customerName,

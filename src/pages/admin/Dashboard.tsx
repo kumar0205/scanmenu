@@ -11,6 +11,8 @@ import { useMenu } from '../../hooks/useMenu';
 import { useNow } from '../../hooks/useNow';
 import { db } from '../../firebase/config';
 import { collection, query, onSnapshot } from 'firebase/firestore';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 import { formatCurrency, formatTimeAgo } from '../../utils/formatters';
 import { Badge, statusBadge } from '../../components/ui/Badge';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -30,7 +32,7 @@ const mockSparklines = {
 };
 
 export default function Dashboard() {
-  const { restaurant, restaurantId, globalStartDate, globalEndDate } = useAuthContext();
+  const { restaurant, restaurantId, isDemo, globalStartDate, globalEndDate } = useAuthContext();
   const { t } = useI18n();
   const todayStr = useMemo(() => {
     const now = new Date();
@@ -48,6 +50,12 @@ export default function Dashboard() {
   useEffect(() => {
     if (!restaurantId) return;
 
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      return previewStore.subscribeTables((list) => {
+        setTables(list);
+      });
+    }
+
     const qTables = query(collection(db, 'restaurants', restaurantId, 'tables'));
     const unsub = onSnapshot(qTables, (snap) => {
       const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Table));
@@ -55,10 +63,10 @@ export default function Dashboard() {
     });
 
     return () => unsub();
-  }, [restaurantId]);
+  }, [restaurantId, isDemo]);
 
   const currency = restaurant?.currency ?? '₹';
-  const menuUrl = restaurant ? `${window.location.origin}/menu/${restaurant.slug}` : '#';
+  const menuUrl = restaurant ? `${window.location.origin}/${restaurant.slug}` : '#';
 
   const copyLink = () => {
     navigator.clipboard.writeText(menuUrl);

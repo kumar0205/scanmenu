@@ -9,6 +9,8 @@ import toast from 'react-hot-toast';
 import QRCode from 'qrcode';
 import { useRestaurant } from '../../hooks/useRestaurant';
 import { getOrder, submitRating, updateOrder, createPaymentRequest } from '../../firebase/db';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurant } from '../../lib/previewData';
 
 interface SessionData {
   restaurantId: string;
@@ -60,12 +62,22 @@ export default function PayPage() {
 
   const [authInitialized, setAuthInitialized] = useState(false);
   const [currentUserUid, setCurrentUserUid] = useState<string | null>(null);
-  const isDifferentUser = !!(authInitialized && session?.customerId && currentUserUid && session.customerId !== currentUserUid);
+  const isPreview = Boolean(
+    sessionId?.startsWith('preview-session-') ||
+    (sessionId && previewStore.getSession(sessionId)) ||
+    isPreviewRestaurant(restaurant)
+  );
+  const isDifferentUser = !isPreview && !!(authInitialized && session?.customerId && currentUserUid && session.customerId !== currentUserUid);
 
   async function handleConfirmPayment() {
     if (!session || !sessionId) return;
     setConfirmingPayment(true);
     try {
+      if (isPreview) {
+        previewStore.confirmPreviewPayment(sessionId);
+        toast.success('Payment confirmation sent (Preview — check Requests tab)');
+        return;
+      }
       let currentUid = auth.currentUser?.uid;
       if (!currentUid) {
         const userCred = await signInAnonymously(auth);
@@ -102,6 +114,15 @@ export default function PayPage() {
 
   useEffect(() => {
     if (session?.restaurantId && session?.orderId) {
+      if (isPreview) {
+        return previewStore.subscribeOrders((all) => {
+          const o = all.find(item => item.id === session.orderId);
+          if (o) {
+            setOrder(o);
+            if (o.ratingSubmitted) setAlreadyRated(true);
+          }
+        });
+      }
       getOrder(session.restaurantId, session.orderId)
         .then(o => {
           if (o) {
@@ -113,11 +134,11 @@ export default function PayPage() {
         })
         .catch(console.error);
     }
-  }, [session?.restaurantId, session?.orderId, session?.status]);
+  }, [session?.restaurantId, session?.orderId, session?.status, isPreview]);
 
   useEffect(() => {
     const hasFirebase = !!import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_API_KEY !== 'placeholder';
-    if (hasFirebase) {
+    if (hasFirebase && !isPreview) {
       const unsubscribe = onAuthStateChanged(auth, (u) => {
         if (!u) {
           signInAnonymously(auth).then((cred) => {
@@ -133,7 +154,7 @@ export default function PayPage() {
     } else {
       setAuthInitialized(true);
     }
-  }, []);
+  }, [isPreview]);
 
   // Removed P2P selection methods
 
@@ -144,6 +165,21 @@ export default function PayPage() {
     }
     setSubmittingRating(true);
     try {
+      if (isPreview) {
+        previewStore.submitPreviewRating({
+          orderId: session.orderId,
+          customerName: session.customerName,
+          tableNumber: session.tableNumber,
+          stars,
+          comment,
+          rewardClaimed: reward,
+          verified: false,
+          createdAt: Timestamp.now(),
+        });
+        setSubmittedRating(true);
+        toast.success('Thank you for your feedback! (Preview)');
+        return;
+      }
       await submitRating(session.restaurantId, {
         orderId: session.orderId,
         customerName: session.customerName,
@@ -167,6 +203,38 @@ export default function PayPage() {
 
   useEffect(() => {
     if (!sessionId) return;
+
+    if (sessionId.startsWith('preview-session-') || previewStore.getSession(sessionId)) {
+      return previewStore.subscribeSession(sessionId, async (data) => {
+        if (data) {
+          setSession(data);
+          const now = Timestamp.now();
+          if (data.expiresAt && data.expiresAt.toMillis() < now.toMillis()) {
+            setIsExpired(true);
+          } else if (!qrGeneratedRef.current) {
+            const cleanName = encodeURIComponent(data.restaurantName || 'Restaurant');
+            const upiLink = data.upiType === 'merchant'
+              ? `upi://pay?pa=${data.upiId}&pn=${cleanName}&am=${data.totalAmount}&tn=Order-${sessionId.slice(0, 8)}&cu=INR`
+              : `upi://pay?pa=${data.upiId}&pn=${cleanName}&cu=INR`;
+            try {
+              const url = await QRCode.toDataURL(upiLink, {
+                margin: 1,
+                width: 256,
+                color: { dark: '#1A1814', light: '#FAFAF8' }
+              });
+              setQrCodeUrl(url);
+              qrGeneratedRef.current = true;
+            } catch {
+              toast.error('Failed to generate payment QR code.');
+            }
+          }
+          setLoading(false);
+        } else {
+          setSession(null);
+          setLoading(false);
+        }
+      });
+    }
 
     const docRef = doc(db, 'sessions', sessionId);
     const unsubscribe = onSnapshot(docRef, async (docSnap) => {

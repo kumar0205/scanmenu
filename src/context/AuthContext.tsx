@@ -5,6 +5,8 @@ import { getRestaurantByOwnerId } from '../firebase/db';
 import type { Restaurant } from '../types';
 import { doc, getDoc, collection, getDocs, query, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { previewStore } from '../lib/previewStore';
+import { isPreviewRestaurantId } from '../lib/previewData';
 
 interface AuthContextType {
   user: User | null;
@@ -60,9 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   // Keep loading state until auth has initialized
   const [loading, setLoading] = useState(true);
+  const [isDemo, setIsDemo] = useState(false);
 
   const handleSetRestaurant = (r: Restaurant | null) => {
     setRestaurant(r);
+    if (isDemo || isPreviewRestaurantId(r?.id)) {
+      if (r) {
+        previewStore.updateRestaurant(r);
+      }
+      return;
+    }
     if (r) {
       localStorage.setItem('scanmenu_user_restaurant', JSON.stringify(r));
     } else {
@@ -80,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(u);
       if (u && !u.isAnonymous) {
+        setIsDemo(false);
         // If we already have cached values, we can immediately let the user in (no spinner)
         const cachedRole = localStorage.getItem('scanmenu_user_role');
         const cachedRest = localStorage.getItem('scanmenu_user_restaurant');
@@ -151,10 +161,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
         if (isMounted) {
-          setUserRole(null);
-          setRestaurant(null);
           localStorage.removeItem('scanmenu_user_role');
           localStorage.removeItem('scanmenu_user_restaurant');
+          setIsDemo(true);
+          setUserRole('owner');
+          setRestaurant(previewStore.getRestaurant());
           setLoading(false);
         }
       }
@@ -168,6 +179,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!restaurant?.id) return;
     let isMounted = true;
+    if (isDemo || isPreviewRestaurantId(restaurant.id)) {
+      const unsub = previewStore.subscribeRestaurant((updated) => {
+        if (isMounted) {
+          setRestaurant(updated);
+        }
+      });
+      return () => {
+        isMounted = false;
+        unsub();
+      };
+    }
+
     const unsub = onSnapshot(doc(db, 'restaurants', restaurant.id), (docSnap) => {
       if (docSnap.exists() && isMounted) {
         const updated = { id: docSnap.id, ...docSnap.data() } as Restaurant;
@@ -181,10 +204,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isMounted = false;
       unsub();
     };
-  }, [restaurant?.id]);
+  }, [restaurant?.id, isDemo]);
 
   return (
-    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, isDemo: false, globalStartDate, globalEndDate, setGlobalDateRange }}>
+    <AuthContext.Provider value={{ user, userRole, restaurant, restaurantId: restaurant?.id ?? null, loading, setRestaurant: handleSetRestaurant, isDemo, globalStartDate, globalEndDate, setGlobalDateRange }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
-import { Menu, QrCode } from 'lucide-react';
+import { Navigate, Outlet, Link } from 'react-router-dom';
+import { Menu, QrCode, ExternalLink, RotateCcw, LogIn, Sparkles } from 'lucide-react';
 import { AdminSidebar } from './AdminSidebar';
 import { useAuthContext } from '../../context/AuthContext';
+import { previewStore } from '../../lib/previewStore';
+import { PREVIEW_RESTAURANT_SLUG } from '../../lib/previewData';
+import toast from 'react-hot-toast';
 import { clsx } from 'clsx';
 
 export function AdminLayout() {
@@ -84,6 +87,43 @@ export function AdminLayout() {
         "flex-1 min-h-screen overflow-y-auto transition-all duration-300",
         isCollapsed ? "lg:ml-20" : "lg:ml-64"
       )}>
+        {isDemo && (
+          <div className="bg-amber-500/10 border-b border-amber-500/25 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-[10px] uppercase tracking-wider shrink-0">
+                <Sparkles className="w-3 h-3" /> Preview Mode
+              </span>
+              <span>
+                <strong>Spice Restaurant</strong> — Orders &amp; edits are stored locally in your browser (not Firebase).
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/${PREVIEW_RESTAURANT_SLUG}?table=1&p=sp01`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px] transition-colors"
+              >
+                Open Table 1 Menu <ExternalLink className="w-3 h-3" />
+              </a>
+              <button
+                onClick={() => {
+                  previewStore.resetPreviewStore();
+                  toast.success('Preview demo reset to defaults');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/70 dark:bg-premium-card border border-amber-500/30 text-amber-900 dark:text-amber-200 hover:bg-white dark:hover:bg-premium-hover font-semibold text-[11px] transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset
+              </button>
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-[11px] hover:opacity-90 transition-opacity"
+              >
+                <LogIn className="w-3 h-3" /> Owner Sign In
+              </Link>
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

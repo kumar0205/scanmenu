@@ -10,6 +10,8 @@ import { formatTimeAgo } from '../../utils/formatters';
 import { useNow } from '../../hooks/useNow';
 import toast from 'react-hot-toast';
 import type { Order, OrderItem } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 export default function KitchenKDS() {
   const { restaurantId, restaurant, isDemo } = useAuthContext();
@@ -199,13 +201,16 @@ export default function KitchenKDS() {
     }
 
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrder(orderId, {
+          items: updatedItems,
+          status: nextOrderStatus,
+        });
+      } else if (restaurantId) {
         await updateOrder(restaurantId, orderId, {
           items: updatedItems,
           status: nextOrderStatus
         });
-      } else {
-        toast.success(`Updated item to ${newStatus} (Demo mode)`);
       }
     } catch {
       toast.error('Failed to update item status');
@@ -216,7 +221,12 @@ export default function KitchenKDS() {
   const handleStartCookingAll = async (order: Order) => {
     const updatedItems = order.items.map(item => ({ ...item, status: 'preparing' as const }));
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrder(order.id, {
+          items: updatedItems,
+          status: 'preparing',
+        });
+      } else if (restaurantId) {
         await updateOrder(restaurantId, order.id, {
           items: updatedItems,
           status: 'preparing'
@@ -232,7 +242,12 @@ export default function KitchenKDS() {
   const handleMarkReadyAll = async (order: Order) => {
     const updatedItems = order.items.map(item => ({ ...item, status: 'ready' as const }));
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrder(order.id, {
+          items: updatedItems,
+          status: 'ready',
+        });
+      } else if (restaurantId) {
         await updateOrder(restaurantId, order.id, {
           items: updatedItems,
           status: 'ready'
@@ -248,7 +263,9 @@ export default function KitchenKDS() {
   const handleCancelOrder = async (order: Order) => {
     if (!window.confirm('Are you sure you want to cancel this order?')) return;
     try {
-      if (!isDemo && restaurantId) {
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.updatePreviewOrderStatus(order.id, 'cancelled');
+      } else if (restaurantId) {
         await updateOrderStatus(restaurantId, order.id, 'cancelled');
       }
       toast.success('Order cancelled');

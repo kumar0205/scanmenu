@@ -18,6 +18,8 @@ import {
 } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import type { MenuItem, Table, OrderItem } from '../../types';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 interface PlaceOrderModalProps {
   open: boolean;
@@ -29,7 +31,7 @@ interface CartItem extends OrderItem {
 }
 
 export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
-  const { user, restaurant, restaurantId } = useAuthContext();
+  const { user, restaurant, restaurantId, isDemo } = useAuthContext();
   const { categories, items, loading: menuLoading } = useMenu(restaurantId);
 
   // Database lists
@@ -62,6 +64,14 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
   // Fetch Tables
   useEffect(() => {
     if (!restaurantId || !open) return;
+    if (isDemo || isPreviewRestaurantId(restaurantId)) {
+      return previewStore.subscribeTables((loadedTables) => {
+        setTables(loadedTables);
+        if (loadedTables.length > 0 && !selectedTableNumber) {
+          setSelectedTableNumber(loadedTables[0].number);
+        }
+      });
+    }
     const unsub = subscribeToTables(restaurantId, (loadedTables) => {
       setTables(loadedTables);
       if (loadedTables.length > 0 && !selectedTableNumber) {
@@ -69,7 +79,7 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
       }
     });
     return unsub;
-  }, [restaurantId, open]);
+  }, [restaurantId, open, isDemo]);
 
   // Reset states when modal closes/opens
   useEffect(() => {
@@ -252,6 +262,41 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
     setPlacing(true);
 
     try {
+      // Clean cart items to match schema (remove client imageUrl)
+      const cleanedItems = cart.map(({ itemId, name, price, qty, isVeg, isExtra, categoryId, categoryName }) => ({
+        itemId,
+        name,
+        price,
+        qty,
+        isVeg,
+        ...(isExtra !== undefined ? { isExtra } : {}),
+        ...(categoryId !== undefined ? { categoryId } : {}),
+        ...(categoryName !== undefined ? { categoryName } : {})
+      }));
+
+      if (isDemo || isPreviewRestaurantId(restaurantId)) {
+        previewStore.createPreviewOrder({
+          customerId: 'preview-owner',
+          customerName: finalCustomerName,
+          tableId: tableNo,
+          tableNumber: tableNo,
+          items: cleanedItems,
+          subtotal: cartTotal,
+          taxes: taxDetails.cgstAmount + taxDetails.sgstAmount,
+          deliveryFee: taxDetails.deliveryFee,
+          totalAmount: taxDetails.totalAmount,
+          note: note || '',
+          orderType: orderType === 'delivery' ? 'delivery' : 'dinein',
+          orderSource: 'domain',
+          isParcel: orderType === 'parcel',
+          address: finalAddressObj,
+          status: autoAccept ? 'accepted' : 'pending',
+        });
+        toast.success('Manual order placed locally (Preview)');
+        onClose();
+        return;
+      }
+
       // Create session UUID
       const sessionId = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
@@ -277,18 +322,6 @@ export function PlaceOrderModal({ open, onClose }: PlaceOrderModalProps) {
       // Prepare order collection ref
       const orderRef = doc(collection(db, 'restaurants', restaurantId, 'orders'));
       const orderId = orderRef.id;
-
-      // Clean cart items to match firestore schema (remove client imageUrl)
-      const cleanedItems = cart.map(({ itemId, name, price, qty, isVeg, isExtra, categoryId, categoryName }) => ({
-        itemId,
-        name,
-        price,
-        qty,
-        isVeg,
-        ...(isExtra !== undefined ? { isExtra } : {}),
-        ...(categoryId !== undefined ? { categoryId } : {}),
-        ...(categoryName !== undefined ? { categoryName } : {})
-      }));
 
       // 1. Create order as unpaid/pending (comply with firestore allow create rules)
       await setDoc(orderRef, {

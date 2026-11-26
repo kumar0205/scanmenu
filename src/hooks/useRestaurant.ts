@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { subscribeToRestaurantBySlug, subscribeToRestaurantByCustomDomain } from '../firebase/db';
+import { isPreviewSlug } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 import type { Restaurant } from '../types';
 
 export function useRestaurant(slug: string | undefined) {
@@ -13,7 +15,13 @@ export function useRestaurant(slug: string | undefined) {
 
     let unsubscribe: () => void;
 
-    if (slug) {
+    if (slug && isPreviewSlug(slug)) {
+      unsubscribe = previewStore.subscribeRestaurant((r) => {
+        setNotFound(false);
+        setRestaurant(r);
+        setLoading(false);
+      });
+    } else if (slug) {
       unsubscribe = subscribeToRestaurantBySlug(slug, (r) => {
         if (!r) {
           setNotFound(true);

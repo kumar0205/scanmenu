@@ -3,6 +3,8 @@ import { subscribeToWaterRequests } from '../firebase/db';
 import type { WaterRequest } from '../types';
 import { useAuthContext } from '../context/AuthContext';
 import { playNotification, showLocalNotification } from '../utils/notifications';
+import { isPreviewRestaurantId } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 
 export function useWaterRequests(
   restaurantId: string | null,
@@ -22,6 +24,32 @@ export function useWaterRequests(
 
   useEffect(() => {
     if (!restaurantId) return;
+
+    if (isPreviewRestaurantId(restaurantId)) {
+      setLoading(true);
+      const unsub = previewStore.subscribeRequests(statusFilter, incoming => {
+        if (statusFilter === 'pending' && !isFirstLoad.current) {
+          const newRequests = incoming.filter(
+            r => !prevIdsRef.current.has(r.id) && r.status === 'pending' && r.type !== 'payment'
+          );
+          if (newRequests.length > 0) {
+            playNotification(restaurantRef.current?.notificationSoundUrl);
+            newRequests.forEach(req => {
+              const title = req.type === 'waiter' ? '🛎️ Waiter Call' : '💧 Water Request';
+              const body = req.type === 'waiter'
+                ? `Table ${req.tableNumber} called a waiter.`
+                : `Table ${req.tableNumber} requested ${req.qty} bottle(s) of mineral water.`;
+              showLocalNotification(title, body);
+            });
+          }
+        }
+        prevIdsRef.current = new Set(incoming.map(r => r.id));
+        isFirstLoad.current = false;
+        setRequests(incoming);
+        setLoading(false);
+      });
+      return unsub;
+    }
 
     const hasFirebase = !!import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_API_KEY !== 'placeholder';
 

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { DayAnalytics, MonthAnalytics } from '../types';
 import { fetchDayAnalytics, fetchWeekAnalytics, fetchMonthAnalytics } from '../firebase/analyticsDb';
+import { isPreviewRestaurantId } from '../lib/previewData';
+import { previewStore } from '../lib/previewStore';
 
 interface AnalyticsState {
   dayData: Record<string, DayAnalytics | null>; // keyed by date (YYYY-MM-DD)
@@ -26,6 +28,14 @@ export const useAnalyticsStore = create<AnalyticsState>((set, get) => ({
   },
 
   getDayData: async (restaurantId, dateStr) => {
+    if (isPreviewRestaurantId(restaurantId)) {
+      const data = previewStore.computeDayAnalytics(dateStr);
+      set(state => ({
+        dayData: { ...state.dayData, [dateStr]: data },
+        loading: { ...state.loading, day: false }
+      }));
+      return data;
+    }
     const cached = get().dayData[dateStr];
     if (cached !== undefined) {
       return cached;
@@ -48,6 +58,14 @@ export const useAnalyticsStore = create<AnalyticsState>((set, get) => ({
 
   getWeekData: async (restaurantId, dates) => {
     const cacheKey = dates.join('_');
+    if (isPreviewRestaurantId(restaurantId)) {
+      const data = previewStore.computeWeekAnalytics(dates);
+      set(state => ({
+        weekData: { ...state.weekData, [cacheKey]: data },
+        loading: { ...state.loading, week: false }
+      }));
+      return data;
+    }
     const cached = get().weekData[cacheKey];
     if (cached !== undefined && cached !== null) {
       return cached;
@@ -69,6 +87,14 @@ export const useAnalyticsStore = create<AnalyticsState>((set, get) => ({
   },
 
   getMonthData: async (restaurantId, monthStr) => {
+    if (isPreviewRestaurantId(restaurantId)) {
+      const data = previewStore.computeMonthAnalytics(monthStr);
+      set(state => ({
+        monthData: { ...state.monthData, [monthStr]: data },
+        loading: { ...state.loading, month: false }
+      }));
+      return data;
+    }
     const cached = get().monthData[monthStr];
     if (cached !== undefined) {
       return cached;

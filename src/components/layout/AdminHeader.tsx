@@ -1,11 +1,14 @@
 import { ReactNode, useState, useEffect, useMemo, useRef } from 'react';
 import { Bell, RefreshCw, Sun, Moon, Calendar, LogOut, Menu } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../firebase/config';
+import { previewStore } from '../../lib/previewStore';
+import { isPreviewRestaurantId } from '../../lib/previewData';
 
 interface AdminHeaderProps {
   title: string;
@@ -16,7 +19,8 @@ interface AdminHeaderProps {
 }
 
 export function AdminHeader({ title, children, showDatePicker = true, showStoreToggle = true, showProfile = true }: AdminHeaderProps) {
-  const { restaurant, user, globalStartDate, globalEndDate, setGlobalDateRange } = useAuthContext();
+  const navigate = useNavigate();
+  const { restaurant, user, isDemo, globalStartDate, globalEndDate, setGlobalDateRange } = useAuthContext();
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -24,6 +28,11 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
   const profileRef = useRef<HTMLDivElement>(null);
 
   const handleSignOut = async () => {
+    if (isDemo) {
+      setIsProfileOpen(false);
+      navigate('/login');
+      return;
+    }
     try {
       await signOut(auth);
       toast.success('Logged out successfully');
@@ -52,12 +61,26 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
   const handleToggleStore = async () => {
     if (!restaurant?.id) return;
     try {
-      const restRef = doc(db, 'restaurants', restaurant.id);
       const nextState = !isStoreOpen;
-      await updateDoc(restRef, {
-        'settings.ordering.qr': nextState,
-        'settings.ordering.delivery': nextState
-      });
+      if (isDemo || isPreviewRestaurantId(restaurant.id)) {
+        previewStore.updateRestaurant({
+          settings: {
+            ordering: {
+              qr: nextState,
+              delivery: nextState,
+            },
+            fees: restaurant.settings?.fees ?? { platformFee: 5, deliveryFee: 30 },
+            delivery: restaurant.settings?.delivery ?? { radius: 8, minimumOrder: 150, zones: [] },
+            ...(restaurant.settings?.customDomain ? { customDomain: restaurant.settings.customDomain } : {}),
+          },
+        });
+      } else {
+        const restRef = doc(db, 'restaurants', restaurant.id);
+        await updateDoc(restRef, {
+          'settings.ordering.qr': nextState,
+          'settings.ordering.delivery': nextState
+        });
+      }
       toast.success(
         nextState 
           ? 'Store Opened! Online delivery and QR Dine-In are enabled.' 
@@ -335,10 +358,10 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
               {/* User Header */}
               <div className="border-b border-slate-100 dark:border-premium-border/40 pb-2.5">
                 <p className="text-xs font-bold text-slate-800 dark:text-premium-text truncate">
-                  {user?.displayName || 'Administrator'}
+                  {isDemo ? 'Spice Restaurant (Preview)' : (user?.displayName || 'Administrator')}
                 </p>
                 <p className="text-[10px] font-medium text-slate-400 dark:text-premium-muted truncate mt-0.5">
-                  {user?.email || 'admin@scanmenu.com'}
+                  {isDemo ? 'Local browser preview' : (user?.email || 'admin@scanmenu.com')}
                 </p>
               </div>
 
@@ -391,7 +414,7 @@ export function AdminHeader({ title, children, showDatePicker = true, showStoreT
                   className="w-full flex items-center gap-2 py-2 text-xs font-bold text-premium-danger hover:text-red-650 transition border-t border-slate-100 dark:border-premium-border/40 pt-2.5 mt-1"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <span>{isDemo ? 'Owner Sign In' : 'Sign Out'}</span>
                 </button>
               </div>
             </div>
